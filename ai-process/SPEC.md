@@ -2,7 +2,7 @@
 
 ## Environment (already set up — do not scaffold anything)
 
-The Laravel 13 project already exists at /home/xavi/optima-retail-prueba, inside WSL
+The Laravel 13 project already exists at /path/to/project, inside WSL
 Debian 12. PHP 8.4 and Composer 2.11 are on the PATH. MySQL 8.4 runs in a Docker
 container reachable at 127.0.0.1:3306; the .env is already configured and the default
 Laravel migrations have run. Verify with `php artisan --version` and `php artisan db:show`

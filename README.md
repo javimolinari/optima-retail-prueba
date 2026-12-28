@@ -63,11 +63,19 @@ Los pasos suponen datos recién cargados con `php artisan migrate:fresh --seed` 
 4. Rellena título, prioridad, solicitante y tu nombre, y créala. Se abre la ficha #19, con «Incidencia creada» en el historial.
 5. Añade un comentario. Tu nombre ya aparece rellenado.
 
-### Ejercicio 2: cambios de estado y trazabilidad
+### Ejercicio 2: base de datos y modelo de datos
 
-1. Abre <http://localhost:8000/incidents/15>, que está abierta. Solo se ofrece **Pasar a «En revisión»**, porque no se puede resolver sin revisarla antes.
-2. Pulsa ese botón. Cambia el estado y aparece una entrada nueva en el historial.
-3. Pulsa **Pasar a «Resuelta»**, acepta la confirmación y pulsa **Reabrir**. El último cambio queda registrado como «Reapertura», no como «Cambio de estado».
+1. Consulta las columnas, los índices y las claves foráneas creadas por las migraciones:
+
+   ```sh
+   php artisan db:table incidents
+   php artisan db:table incident_logs
+   php artisan db:table incident_comments
+   ```
+
+2. Abre <http://localhost:8000/incidents/15>, que está abierta. Solo se ofrece **Pasar a «En revisión»**, porque no se puede resolver sin revisarla antes.
+3. Pulsa ese botón. Cambia el estado y aparece una entrada nueva en el historial, escrita en la misma transacción.
+4. Pulsa **Pasar a «Resuelta»**, acepta la confirmación y pulsa **Reabrir**. El último cambio queda registrado como «Reapertura», no como «Cambio de estado».
 
 ### Ejercicio 3: filtros en el servidor
 
@@ -181,13 +189,20 @@ Una incidencia sin ningún registro también es una anomalía, porque la creaci�
 - **Bloqueo de fila.** Dos peticiones simultáneas podrían leer el mismo estado, validarlo ambas y escribir registros contradictorios. `IncidentStatusService` vuelve a leer la incidencia con `lockForUpdate()` y comprueba la transición dentro de la transacción. La segunda petición espera, ve el estado ya cambiado y recibe un error en el formulario.
 - **Validación en dos niveles.** El formulario da un error claro en el campo. El servicio repite la comprobación para cualquier código que no pase por el formulario.
 - **`status` no admite asignación masiva.** Solo lo escribe el servicio, junto con su registro.
-- **Registros inmutables.** `incident_logs` no tiene `updated_at` y la aplicación nunca edita ni borra registros. La única excepción deliberada es la eliminación de duplicados exactos en el diagnóstico, que no pierde información y deja constancia en la consola. Es una regla de la aplicación: la base de datos no impide modificarlos.
+- **Registros inmutables.** `incident_logs` no tiene `updated_at` y la aplicación nunca edita ni borra registros. La única excepción deliberada es la eliminación de duplicados exactos en el diagnóstico, que no pierde información y deja constancia en la consola.
 - **Blade en lugar de Inertia.** Son dos pantallas con formularios. Blade las resuelve sin una segunda aplicación en el cliente ni compilación.
 - **Bootstrap en lugar de Tailwind.** Aporta componentes y rejilla desde un CDN, mientras que Tailwind necesita un paso de compilación para usarse bien en producción. La versión está fijada y lleva hash de integridad.
 - **Sin capa de repositorios.** Solo hay una fuente de datos y Eloquent ya cubre el acceso. Los filtros son *scopes* del modelo.
-- **Sin paginación.** El listado devuelve todos los resultados, algo razonable con este volumen. Si se añadiera, habría que replantear el filtro rápido y los contadores, que solo conocen las filas presentes en la página.
 - **Sin Node.** Se han eliminado `package.json`, `vite.config.js`, `.npmrc`, `resources/css` y `resources/js`, junto con los pasos de npm en `composer.json`.
 - **Sin autenticación.** El nombre de quien actúa se guarda en la sesión y se puede cambiar en cada formulario. Sirve para la trazabilidad de esta prueba, pero no acredita la identidad de nadie.
+
+### Limitaciones conocidas
+
+Estas tres tienen una solución clara que no se ha implementado a propósito:
+
+- **Sin bloqueo optimista.** Si dos personas actúan una tras otra sobre la misma incidencia, ambos cambios se aplican siempre que las transiciones sean válidas. El historial sigue siendo correcto, pero la segunda persona no sabe que la incidencia cambió desde que la abrió. Se resolvería con una columna de versión o comprobando `updated_at` al enviar el formulario. No se ha hecho porque queda fuera del alcance del ejercicio y no afecta a la integridad de los datos.
+- **Registros inmutables solo en la aplicación.** Quien tenga acceso directo a MySQL puede modificar `incident_logs`. El siguiente paso sería un *trigger* que lo impida o un usuario de base de datos con permisos restringidos. No se ha hecho porque el ejercicio no exige que el historial resista el acceso directo por SQL, y complicaría la instalación.
+- **Sin paginación.** El listado carga todos los resultados. La solución es `paginate()`, pero el filtro rápido y sus contadores solo conocen las filas presentes en la página: pasarían a filtrar y contar solo esa página. Habría que calcular los contadores en el servidor y convertir el filtro rápido en una consulta. No se ha hecho porque con este volumen no aporta nada.
 
 ## Uso de IA
 

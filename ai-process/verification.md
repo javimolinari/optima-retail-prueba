@@ -16,7 +16,7 @@ Realizada por la IA el 28/12/2026, al terminar la etapa (e), con PHP 8.4.29, Lar
 
 **Primer intento, fallido.** Se limpiaron los datos en `prepareForValidation()`. Al repetir la prueba seguía el error 500, porque Laravel recupera los datos de la petición original y no del *form request*.
 
-**Solución.** `failedValidation()` descarta los valores que no son texto en la petición original. Repetida la prueba, los tres formularios responden 200 con errores en español y conservan los valores válidos.
+**Solución.** `failedValidation()` descarta los valores que no son texto en la petición original. Está en la clase base `IncidentFormRequest`, de la que heredan los tres. Repetida la prueba, los tres formularios responden 200 con errores en español y conservan los valores válidos.
 
 ## Comprobaciones
 
@@ -52,7 +52,21 @@ Un tercer proceso retuvo el bloqueo de la fila mientras llegaban ambas peticione
 - **Navegador (Chrome):** sin desbordamiento horizontal a 375, 768 y 1440 px. El filtro rápido mantiene los contadores sincronizados. Cancelar la confirmación no envía nada.
 - **Tests:** se rompió el código a propósito de tres formas (reapertura mal registrada, `open → resolved` permitido y cambio sin registro). En cada caso falló el test correspondiente.
 - **README:** se siguieron los pasos en un clon nuevo con una base de datos temporal. La instalación, los tests, la aplicación y el diagnóstico funcionaron.
-- **URL:** un identificador inexistente, `1abc` o un número enorme devuelven 404.
+- **URL:** un identificador inexistente, `1abc` o un número enorme devuelven 404, con la página en español.
+
+## Ejercicio 2: base de datos y modelo de datos
+
+| Punto | Comprobación | Resultado |
+| --- | --- | --- |
+| Migraciones | Crear las tres tablas, revertirlas y volver a crearlas | Funciona en ambos sentidos |
+| Claves foráneas | Consultar el esquema creado | `incident_logs` y `incident_comments` apuntan a `incidents` con borrado en cascada |
+| Índices | Consultar el esquema creado | `(status, priority)` y `created_at` en `incidents`; `(incident_id, created_at)` en las otras dos tablas |
+| Estados centralizados | Buscar estados escritos a mano fuera del enum | Solo dos: el valor por defecto de la migración y la lista del JavaScript que pide confirmación. Ninguno define transiciones |
+| Transiciones coherentes | Probar las 16 combinaciones | Se aceptan las 6 permitidas y se rechazan las otras 10 |
+| Cambios críticos registrados | Contar los registros tras cada transición y al crear | Exactamente uno por cambio, y `reopened` al reabrir |
+| Transacciones | Provocar un fallo al escribir el registro | Se revierte todo: ni cambia el estado ni se crea la incidencia |
+
+El índice `(status, priority)` no sirve para filtrar solo por prioridad, porque esa columna va en segundo lugar. Con este volumen no se nota.
 
 ## Auditoría de seguridad
 
@@ -64,13 +78,18 @@ Un tercer proceso retuvo el bloqueo de la fila mientras llegaban ambas peticione
 | SQL | No hay `DB::raw()`. Los dos fragmentos SQL literales, en `IncidentConsistencyService`, son constantes sin datos del usuario. |
 | `.env` | Ignorado por git y ausente de todo el historial. `.env.example` tiene vacías la clave de la aplicación y la contraseña de la base de datos. |
 | Claves foráneas | Presentes en el esquema creado, con `ON DELETE CASCADE`. MySQL rechaza un registro sin incidencia. |
-| Secretos y rutas locales | Ninguno en el código. `ai-process/SPEC.md` sí menciona una ruta local (`/home/…`). |
+| Secretos y rutas locales | Ninguno en los archivos actuales. `ai-process/SPEC.md` contenía una ruta local, ya sustituida, que sigue en el historial de git. |
 | Dependencias | `composer audit` no encuentra avisos de seguridad. |
 
 ## Limitaciones conocidas
 
 - **Sin autenticación.** Cualquiera puede escribir cualquier nombre. El historial recoge lo declarado, no una identidad comprobada.
-- **Páginas de error en inglés.** Las páginas 404 y 419 son las de Laravel. Traducirlas exigía archivos fuera de la lista de la especificación.
 - **Precisión de un segundo.** Dos cambios idénticos y legítimos en el mismo segundo se tomarían por duplicados. Para repetir un cambio hay que recorrer antes otros estados, así que es improbable en un uso normal.
 - **Inmutabilidad solo en la aplicación.** Ningún mecanismo de la base de datos impide editar `incident_logs`.
-- **Código repetido.** `failedValidation()` es igual en los tres *form requests*, porque la especificación no permitía *traits* ni archivos adicionales.
+
+El bloqueo optimista y la paginación se explican en el [README principal](../README.md#limitaciones-conocidas).
+
+## Cambios posteriores a la primera verificación
+
+- La corrección del error 500 se unificó en `IncidentFormRequest` y se repitió la prueba en los tres formularios.
+- Se añadieron páginas 404 y 419 en español. Se comprobaron con `APP_DEBUG` activado y desactivado.
