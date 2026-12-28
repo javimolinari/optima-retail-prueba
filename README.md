@@ -1,58 +1,194 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Panel operativo de incidencias
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplicación Laravel para registrar incidencias, moverlas por un ciclo de estados controlado y consultar quién cambió qué y cuándo. Incluye un comando que detecta incoherencias entre las incidencias y su historial.
 
-## About Laravel
+## Requisitos
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- PHP 8.4 con la extensión `pdo_mysql`
+- Composer 2.x
+- MySQL 8.x
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+No hace falta Node ni ningún paso de compilación. Bootstrap se carga desde un CDN, así que el navegador necesita conexión a internet.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Instalación
 
-## Learning Laravel
+1. Crea las dos bases de datos. La segunda solo la usan los tests, que la vacían en cada ejecución:
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+   ```sql
+   CREATE DATABASE incidencias CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE DATABASE incidencias_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+2. Instala las dependencias y crea la configuración, desde la raíz del proyecto:
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+   ```sh
+   composer install
+   cp .env.example .env
+   php artisan key:generate
+   ```
 
-## Agentic Development
+3. Ajusta `DB_HOST`, `DB_PORT`, `DB_USERNAME` y `DB_PASSWORD` en `.env`. El usuario debe tener permisos sobre ambas bases de datos.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+4. Crea las tablas y carga los datos de ejemplo:
 
-```bash
-composer require laravel/boost --dev
+   ```sh
+   php artisan migrate:fresh --seed
+   ```
 
-php artisan boost:install
+   `migrate:fresh` borra todas las tablas de `incidencias` antes de crearlas.
+
+5. Arranca la aplicación y abre <http://localhost:8000>:
+
+   ```sh
+   php artisan serve
+   ```
+
+## Tests
+
+```sh
+php artisan test
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Usan MySQL y la base de datos `incidencias_testing` (definida en `phpunit.xml`), con las mismas credenciales de `.env`. No tocan los datos de `incidencias`.
 
-## Contributing
+## Cómo probarlo
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Los pasos suponen datos recién cargados con `php artisan migrate:fresh --seed` y el servidor en marcha. Conviene seguirlos en orden.
 
-## Code of Conduct
+### Ejercicio 1: interfaz
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+1. Abre <http://localhost:8000/incidents>. Verás los contadores por estado, el buscador y 18 incidencias.
+2. Reduce la ventana a 375 px de ancho. Cada fila de la tabla pasa a ser una tarjeta.
+3. Pulsa **Nueva incidencia** y después **Crear incidencia** sin rellenar nada. Aparece un error en cada campo obligatorio.
+4. Rellena título, prioridad, solicitante y tu nombre, y créala. Se abre la ficha #19, con «Incidencia creada» en el historial.
+5. Añade un comentario. Tu nombre ya aparece rellenado.
 
-## Security Vulnerabilities
+### Ejercicio 2: cambios de estado y trazabilidad
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+1. Abre <http://localhost:8000/incidents/15>, que está abierta. Solo se ofrece **Pasar a «En revisión»**, porque no se puede resolver sin revisarla antes.
+2. Pulsa ese botón. Cambia el estado y aparece una entrada nueva en el historial.
+3. Pulsa **Pasar a «Resuelta»**, acepta la confirmación y pulsa **Reabrir**. El último cambio queda registrado como «Reapertura», no como «Cambio de estado».
 
-## License
+### Ejercicio 3: filtros en el servidor
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+1. En <http://localhost:8000/incidents>, elige la prioridad **Crítica** y pulsa **Buscar**. La URL incluye `priority=critical` y quedan 3 incidencias.
+2. Abre <http://localhost:8000/incidents?q=50%25>. Solo aparece la incidencia #5: el símbolo `%` se busca como texto, no como comodín.
+
+### Ejercicio 4: JavaScript
+
+1. En <http://localhost:8000/incidents>, pulsa **Bloqueada** en «Filtro rápido sobre estos resultados». La lista cambia sin recargar y los contadores pasan a mostrar «2 de 2» y «0 de N».
+2. Abre <http://localhost:8000/incidents/7> y pulsa **Pasar a «Bloqueada»**. Si cancelas la confirmación, no cambia nada.
+
+### Ejercicio 5: diagnóstico
+
+1. Ejecuta la simulación, que no escribe nada:
+
+   ```sh
+   php artisan incidents:diagnose --dry-run
+   ```
+
+   Muestra tres hallazgos: #16, #17 y #18.
+2. Aplica las reparaciones seguras:
+
+   ```sh
+   php artisan incidents:diagnose
+   ```
+
+3. Repite la simulación. Solo queda la #17, pendiente de revisión manual.
+4. Abre <http://localhost:8000/incidents/16>. El registro reconstruido indica que lo escribió la herramienta y no una persona.
+
+## Estados y transiciones
+
+| Desde | Puede pasar a |
+| --- | --- |
+| Abierta (`open`) | En revisión |
+| En revisión (`in_review`) | Bloqueada, Resuelta |
+| Bloqueada (`blocked`) | En revisión, Resuelta |
+| Resuelta (`resolved`) | Abierta (reapertura) |
+
+## Diagnóstico de incoherencias
+
+`InconsistentDataSeeder` crea 15 incidencias coherentes y tres con un problema deliberado. Las consultas siguientes son equivalentes a las de `IncidentConsistencyService`.
+
+### 1. Resuelta sin registro de resolución (#16)
+
+```sql
+SELECT i.id
+FROM incidents i
+WHERE i.status = 'resolved'
+  AND EXISTS (SELECT 1 FROM incident_logs l WHERE l.incident_id = i.id)
+  AND NOT EXISTS (SELECT 1 FROM incident_logs l WHERE l.incident_id = i.id AND l.new_value = 'resolved');
+```
+
+**Por qué la encuentra:** toda resolución normal escribe un registro con `new_value = 'resolved'`. Si la incidencia está resuelta y ese registro no existe, el estado se cambió por otra vía.
+
+**Qué se hace:** se reconstruye el registro si el último estado registrado permite pasar a `resolved`. Si no lo permite, falta más de un paso y se deja para revisión manual. El registro reconstruido:
+
+- lleva `reconstructed: true` y `source: incidents:diagnose` en `metadata`;
+- tiene la fecha de la reparación, porque la de la resolución real se desconoce. El `updated_at` de la incidencia se guarda en `metadata` como pista.
+
+**Regla para las reaperturas:** solo se reconstruye una incidencia resuelta que **nunca** ha tenido un registro de resolución. Si ya se resolvió antes, se reabrió y vuelve a constar como resuelta sin registro, va siempre a revisión manual como estado distinto del último registro.
+
+### 2. Estado distinto del último registro (#17)
+
+```sql
+SELECT i.id, i.status, l.new_value
+FROM incidents i
+JOIN incident_logs l ON l.id = (
+    SELECT id FROM incident_logs
+    WHERE incident_id = i.id
+    ORDER BY created_at DESC, id DESC
+    LIMIT 1
+)
+WHERE NOT (l.new_value <=> i.status);
+```
+
+**Por qué la encuentra:** el estado y su registro se escriben en la misma transacción, así que el último `new_value` debe coincidir siempre con el estado actual. `<=>` compara también los valores nulos.
+
+Esta consulta devuelve además la #16. El servicio excluye los casos del apartado anterior para informar de cada incidencia una sola vez.
+
+**No se corrige automáticamente:** no hay información suficiente para saber si el dato erróneo es el estado o el registro. Elegir uno podría ocultar el error real.
+
+### 3. Registro duplicado (#18)
+
+```sql
+SELECT dup.id, dup.incident_id
+FROM incident_logs dup
+WHERE EXISTS (
+    SELECT 1 FROM incident_logs o
+    WHERE o.incident_id = dup.incident_id
+      AND o.id < dup.id
+      AND o.created_at = dup.created_at
+      AND CAST(o.action AS BINARY) = CAST(dup.action AS BINARY)
+      AND CAST(o.old_value AS BINARY) <=> CAST(dup.old_value AS BINARY)
+      AND CAST(o.new_value AS BINARY) <=> CAST(dup.new_value AS BINARY)
+      AND CAST(o.user_name AS BINARY) = CAST(dup.user_name AS BINARY)
+      AND o.metadata <=> dup.metadata
+);
+```
+
+**Por qué la encuentra:** busca registros con otro anterior idéntico en todos los campos y devuelve solo los sobrantes. La comparación binaria evita que «Ana» y «ana» cuenten como la misma persona.
+
+**Qué se hace:** se elimina la copia y se imprime cada fila borrada con su incidencia, identificador, acción y fecha.
+
+### Sin historial
+
+Una incidencia sin ningún registro también es una anomalía, porque la creación siempre escribe uno. El comando la detecta y la deja para revisión manual. Los datos de ejemplo no incluyen ninguna.
+
+## Decisiones técnicas
+
+- **El enum es la única fuente de verdad.** `IncidentStatus` define las transiciones, las etiquetas y los colores. Los `match` no tienen rama `default`, así que un estado nuevo sin tratar falla de forma visible.
+- **Bloqueo de fila.** Dos peticiones simultáneas podrían leer el mismo estado, validarlo ambas y escribir registros contradictorios. `IncidentStatusService` vuelve a leer la incidencia con `lockForUpdate()` y comprueba la transición dentro de la transacción. La segunda petición espera, ve el estado ya cambiado y recibe un error en el formulario.
+- **Validación en dos niveles.** El formulario da un error claro en el campo. El servicio repite la comprobación para cualquier código que no pase por el formulario.
+- **`status` no admite asignación masiva.** Solo lo escribe el servicio, junto con su registro.
+- **Registros inmutables.** `incident_logs` no tiene `updated_at` y la aplicación nunca edita ni borra registros. La única excepción deliberada es la eliminación de duplicados exactos en el diagnóstico, que no pierde información y deja constancia en la consola. Es una regla de la aplicación: la base de datos no impide modificarlos.
+- **Blade en lugar de Inertia.** Son dos pantallas con formularios. Blade las resuelve sin una segunda aplicación en el cliente ni compilación.
+- **Bootstrap en lugar de Tailwind.** Aporta componentes y rejilla desde un CDN, mientras que Tailwind necesita un paso de compilación para usarse bien en producción. La versión está fijada y lleva hash de integridad.
+- **Sin capa de repositorios.** Solo hay una fuente de datos y Eloquent ya cubre el acceso. Los filtros son *scopes* del modelo.
+- **Sin paginación.** El listado devuelve todos los resultados, algo razonable con este volumen. Si se añadiera, habría que replantear el filtro rápido y los contadores, que solo conocen las filas presentes en la página.
+- **Sin Node.** Se han eliminado `package.json`, `vite.config.js`, `.npmrc`, `resources/css` y `resources/js`, junto con los pasos de npm en `composer.json`.
+- **Sin autenticación.** El nombre de quien actúa se guarda en la sesión y se puede cambiar en cada formulario. Sirve para la trazabilidad de esta prueba, pero no acredita la identidad de nadie.
+
+## Uso de IA
+
+El proceso está documentado en [ai-process/README.md](ai-process/README.md) y las comprobaciones realizadas, en [ai-process/verification.md](ai-process/verification.md).
