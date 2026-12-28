@@ -5,6 +5,7 @@
     --line: #d9dee5;
     --outline: #b4bdc8;
     --canvas: #f3f5f8;
+    --header: #dfe7f3;
 }
 
 body {
@@ -48,8 +49,17 @@ h2 { font-size: 1.125rem; }
     box-shadow: 0 1px 3px rgb(28 39 51 / 18%);
 }
 
+/* Title band that sets each group's heading apart from its content. */
+.surface-header {
+    margin: 0;
+    padding-block: .75rem;
+    background: var(--header);
+    border-bottom: 1px solid var(--outline);
+    border-radius: calc(.5rem - 1px) calc(.5rem - 1px) 0 0;
+}
+
 .incident-table { --bs-table-hover-bg: #eaf1fc; margin: 0; border-collapse: separate; border-spacing: 0; }
-.incident-table th { font-size: .875rem; color: var(--bs-secondary-color); }
+.incident-table th { font-size: .875rem; color: var(--ink); background: var(--header); }
 .incident-table :is(th, td) { padding: .75rem 1rem; }
 .incident-table tbody tr:last-child td { border-bottom: 0; }
 
