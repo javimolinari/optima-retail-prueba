@@ -2,7 +2,7 @@
 
 **Stack version: Laravel 13, PHP 8.4, MySQL 8.4. Written 2026-12.**
 
-Concrete rules for this stack. They complement `ENGINEERING-STANDARDS.md`, which holds the
+Concrete rules for this stack. They complement `00-ENGINEERING-STANDARDS.md`, which holds the
 language-independent rules and takes precedence where the two overlap.
 
 Every rule here exists because there is more than one defensible option, or because
@@ -13,6 +13,14 @@ deliberately absent.
 framework** (`vendor/laravel/framework/`). This file is a statement of intent, not a
 substitute for checking. If a rule here is wrong for the installed version, say so rather
 than following it.
+
+**Exceptions in this project.** Two rules below were overridden by later instructions, which
+are recorded in [03-SPEC-VERIFICATION-AND-CHANGES.md](03-SPEC-VERIFICATION-AND-CHANGES.md),
+part 3:
+
+- Services: only the facades that carry context (Auth, Request, Session, Cookie) are banned.
+  `DB::transaction()` and `Log` are allowed.
+- Performance: the list is not paginated, because the task specification rules it out.
 
 ---
 

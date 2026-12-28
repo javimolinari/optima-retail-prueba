@@ -82,8 +82,8 @@ El índice `(status, priority)` no sirve para filtrar solo por prioridad, porque
 | SQL | No hay `DB::raw()`. Las tres consultas SQL literales, en `IncidentConsistencyService`, son constantes sin datos del usuario. |
 | `.env` | Ignorado por git y ausente de todo el historial. `.env.example` tiene vacías la clave de la aplicación y la contraseña de la base de datos. |
 | Claves foráneas | Presentes en el esquema creado, con `ON DELETE CASCADE`. MySQL rechaza un registro sin incidencia. |
-| Secretos y rutas locales | Ninguno en los archivos actuales. `02-SPEC-INITIAL-BUILD.md` contenía una ruta local, ya sustituida, que sigue en el historial de git. |
-| Dependencias | `composer audit` no encuentra avisos de seguridad. |
+| Secretos y rutas locales | Ninguno en los archivos actuales. |
+| Dependencias | `composer audit` no encontró avisos en la primera verificación. Los publicados después se resolvieron; ver [Integración en `main`](#integración-en-main). |
 
 ## Limitaciones conocidas
 
@@ -109,6 +109,8 @@ Las comprobaciones de las secciones anteriores se hicieron antes de exigir inici
 | Romper el código a propósito: quitar el *middleware* `auth` y leer el actor de la petición | Falla el test correspondiente en cada caso |
 
 ### Adaptación a móvil
+
+Estas medidas son de la tercera fase. El diseño cambió después; ver [Cambios de interfaz posteriores](#cambios-de-interfaz-posteriores).
 
 **Causa del problema.** El límite era `max-width: 767.98px`. A 768 px exactos, el ancho de una tableta en vertical, no se aplicaba y se veía la tabla completa comprimida. Ahora el CSS y la rejilla cambian juntos por debajo de 992 px.
 
@@ -185,3 +187,35 @@ Filas según `php artisan db:show --counts`, con los datos recién sembrados:
 | `incident_comments` | 10 | 10 |
 
 `CHECKSUM TABLE` tampoco cambia en ninguna de las tres. Después se ejecutó el diagnóstico real: eliminó el registro #43, reconstruyó el de la #16 y dejó solo la #17, para revisión manual.
+
+## Cambios de interfaz posteriores
+
+Comprobados en Chrome con emulación de dispositivos, no con un teléfono real. No hay tests automáticos que los cubran.
+
+| Prueba | Resultado observado |
+| --- | --- |
+| Ancho de 320, 375, 768 y 1440 px, y de 1024 px solo en el listado | Sin desplazamiento horizontal |
+| Flechas de la botonera inferior | Recorren las 18 incidencias en ambos sentidos y respetan la búsqueda |
+| Modal de cambio de estado | Solo ofrece los estados permitidos y pide confirmación. Volver o cerrar con Escape no cambia nada |
+| Enviar en `assigned_to` un nombre que no es de ningún usuario | Error en el campo y nada guardado |
+| Filtro rápido | Filtra sin recargar y mantiene los contadores sincronizados |
+
+**Defecto corregido.** En móvil, la cabecera de color de las tarjetas no se veía, porque el fondo blanco de las celdas de Bootstrap la tapaba. Se detectó en una captura de pantalla.
+
+## Integración en `main`
+
+Se clonó `main` en una carpeta vacía y se siguió el README, con `incidencias_testing` en lugar de `incidencias` para no tocar los datos de desarrollo.
+
+| Prueba | Resultado observado |
+| --- | --- |
+| Instalación, migraciones y datos de ejemplo | Sin errores |
+| `php artisan test` | 5 tests y 17 comprobaciones correctos |
+| Inicio de sesión | Entran los tres usuarios de prueba |
+| Listado, prioridad crítica y búsqueda de `50%` | 18, 3 y 1 incidencias |
+| Diagnóstico simulado, real y simulado de nuevo | Tres hallazgos; después solo queda la #17 |
+| SQL del README frente al código | Las tres consultas del diagnóstico son idénticas |
+| `composer audit` | Tres avisos, publicados el mismo 28/12/2026 |
+
+**Dependencias actualizadas.** Los avisos afectaban a `egulias/email-validator` (dos, de gravedad alta) y a `league/commonmark` (uno, media). El primero valida el correo en el formulario de acceso; el segundo no lo usa el código de la aplicación. Se actualizaron a 4.0.7 y 2.12.0. Después, `composer audit` no encuentra avisos y los tests pasan.
+
+La revisión completa de [04-PRE-DELIVERY-CHECK.md](04-PRE-DELIVERY-CHECK.md), en una sesión nueva, no consta como realizada.

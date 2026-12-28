@@ -4,22 +4,30 @@ Aplicación Laravel para registrar incidencias, moverlas por un ciclo de estados
 
 ## Requisitos
 
-- PHP 8.4 con la extensión `pdo_mysql`
+- PHP 8.4.1 o superior con la extensión `pdo_mysql`
 - Composer 2.x
+- Git
 - MySQL 8.x
 
 No hace falta Node ni ningún paso de compilación. Bootstrap se carga desde un CDN, así que el navegador necesita conexión a internet.
 
 ## Instalación
 
-1. Crea las dos bases de datos. La segunda solo la usan los tests, que la vacían en cada ejecución:
+1. Clona el repositorio y entra en su carpeta. Los demás comandos se ejecutan desde ahí:
+
+   ```sh
+   git clone https://github.com/javimolinari/optima-retail-prueba.git
+   cd optima-retail-prueba
+   ```
+
+2. Crea las dos bases de datos. La segunda solo la usan los tests, que la vacían en cada ejecución:
 
    ```sql
    CREATE DATABASE incidencias CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    CREATE DATABASE incidencias_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
 
-2. Instala las dependencias y crea la configuración, desde la raíz del proyecto:
+3. Instala las dependencias y crea la configuración:
 
    ```sh
    composer install
@@ -27,9 +35,9 @@ No hace falta Node ni ningún paso de compilación. Bootstrap se carga desde un 
    php artisan key:generate
    ```
 
-3. Ajusta `DB_HOST`, `DB_PORT`, `DB_USERNAME` y `DB_PASSWORD` en `.env`. El usuario debe tener permisos sobre ambas bases de datos.
+4. Ajusta `DB_HOST`, `DB_PORT`, `DB_USERNAME` y `DB_PASSWORD` en `.env`. El usuario debe tener permisos sobre ambas bases de datos.
 
-4. Crea las tablas y carga los datos de ejemplo:
+5. Crea las tablas y carga los datos de ejemplo:
 
    ```sh
    php artisan migrate:fresh --seed
@@ -37,7 +45,7 @@ No hace falta Node ni ningún paso de compilación. Bootstrap se carga desde un 
 
    `migrate:fresh` borra todas las tablas de `incidencias` antes de crearlas.
 
-5. Arranca la aplicación, abre <http://localhost:8000> e inicia sesión con uno de los usuarios de prueba:
+6. Arranca la aplicación, abre <http://localhost:8000> e inicia sesión con uno de los usuarios de prueba:
 
    ```sh
    php artisan serve
@@ -272,6 +280,8 @@ Queda deliberadamente fuera: registro de usuarios, recuperación y cambio de con
 Hay una excepción: los registros que reconstruye `incidents:diagnose` se firman como «Diagnóstico automático», porque el comando se ejecuta en la consola, sin sesión.
 
 ### Limitaciones conocidas
+
+**Horas en UTC.** Las fechas se guardan y se muestran en UTC, sin indicarlo en pantalla. En la España peninsular son una hora menos en invierno y dos en verano.
 
 Estas tres tienen una solución clara que no se ha implementado a propósito:
 

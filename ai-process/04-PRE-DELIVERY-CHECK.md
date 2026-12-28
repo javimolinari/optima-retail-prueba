@@ -107,7 +107,8 @@ is mass-assignable. Name the columns you checked.
 
 **Configuration**
 
-- `APP_DEBUG` is false in `.env.example`.
+- `APP_DEBUG` is false in `.env.example`, unless that file is only meant for local use. That
+  is the case here: it goes with `APP_ENV=local`, so `true` is expected.
 - Authentication endpoints are rate-limited.
 - No stack trace, query text or file path can reach a user-facing response.
 
