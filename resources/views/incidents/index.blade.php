@@ -65,7 +65,7 @@
             <div class="row g-2 align-items-end">
                 <div class="col-lg-5">
                     <label class="form-label small" for="q">Texto</label>
-                    <input class="form-control" type="search" id="q" name="q" value="{{ $filters['q'] }}"
+                    <input class="form-control" type="search" id="q" name="q" value="{{ $filters['q'] ?? '' }}"
                            placeholder="Título, descripción, solicitante o asignado">
                 </div>
                 <div class="col-lg-2">
@@ -73,7 +73,7 @@
                     <select class="form-select" id="filter-status" name="status">
                         <option value="">Todos</option>
                         @foreach (App\Enums\IncidentStatus::cases() as $status)
-                            <option value="{{ $status->value }}" @selected($filters['status'] === $status)>{{ $status->label() }}</option>
+                            <option value="{{ $status->value }}" @selected(($filters['status'] ?? '') === $status->value)>{{ $status->label() }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -82,7 +82,7 @@
                     <select class="form-select" id="filter-priority" name="priority">
                         <option value="">Todas</option>
                         @foreach (App\Enums\IncidentPriority::cases() as $priority)
-                            <option value="{{ $priority->value }}" @selected($filters['priority'] === $priority)>{{ $priority->label() }}</option>
+                            <option value="{{ $priority->value }}" @selected(($filters['priority'] ?? '') === $priority->value)>{{ $priority->label() }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -148,7 +148,7 @@
                     <tr data-status="{{ $incident->status->value }}">
                         <td class="incident-title text-break">
                             <span class="text-secondary text-nowrap">#{{ $incident->id }}</span>
-                            <a class="fw-semibold touch-target" href="{{ route('incidents.show', $incident) }}">{{ $incident->title }}</a>
+                            <a class="fw-semibold touch-target" href="{{ route('incidents.show', ['incident' => $incident, ...$filters]) }}">{{ $incident->title }}</a>
                         </td>
                         <td data-label="Estado"><x-status-badge :status="$incident->status" /></td>
                         <td data-label="Prioridad"><x-priority-badge :priority="$incident->priority" /></td>

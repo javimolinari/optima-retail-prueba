@@ -17,8 +17,7 @@ class IncidentCommentController extends Controller
     {
         $this->statusService->addComment($incident, $request->validated('body'));
 
-        return redirect()
-            ->route('incidents.show', $incident)
+        return back(fallback: route('incidents.show', $incident))
             ->with('success', 'Comentario añadido.');
     }
 }

@@ -67,37 +67,47 @@
         return;
     }
 
-    const select = document.getElementById('new-status');
-    const confirmButton = document.getElementById('status-confirm');
+    const form = modalElement.querySelector('form');
+    const error = document.getElementById('new-status-error');
+    const chosen = () => form.querySelector('[name="status"]:checked');
 
     function showStep(confirming) {
         document.getElementById('status-step-choose').classList.toggle('d-none', confirming);
         document.getElementById('status-step-confirm').classList.toggle('d-none', !confirming);
-        (confirming ? confirmButton : select).focus();
+    }
+
+    function focusOptions() {
+        (chosen() ?? form.querySelector('[name="status"]')).focus();
     }
 
     // "Guardar" only asks for confirmation; "Confirmar" submits the form.
     document.getElementById('status-save').addEventListener('click', () => {
-        select.classList.toggle('is-invalid', select.value === '');
+        const option = chosen();
+        error.classList.toggle('d-none', option !== null);
 
-        if (select.value === '') {
-            select.focus();
+        if (option === null) {
+            focusOptions();
             return;
         }
 
-        document.getElementById('status-modal-target').textContent = select.selectedOptions[0].dataset.label;
+        document.getElementById('status-modal-target').textContent = option.dataset.label;
         showStep(true);
+        document.getElementById('status-confirm').focus();
     });
 
-    document.getElementById('status-back').addEventListener('click', () => showStep(false));
-    select.addEventListener('change', () => select.classList.remove('is-invalid'));
+    document.getElementById('status-back').addEventListener('click', () => {
+        showStep(false);
+        focusOptions();
+    });
+
+    form.addEventListener('change', () => error.classList.add('d-none'));
 
     // Start clean every time it opens, whatever was left half done before.
     modalElement.addEventListener('show.bs.modal', () => {
-        select.value = '';
-        select.classList.remove('is-invalid');
+        form.reset();
+        error.classList.add('d-none');
         showStep(false);
     });
 
-    modalElement.addEventListener('shown.bs.modal', () => select.focus());
+    modalElement.addEventListener('shown.bs.modal', focusOptions);
 })();

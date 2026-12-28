@@ -52,6 +52,37 @@ class Incident extends Model
     }
 
     /**
+     * The incident shown just before this one in the list, which is newest first.
+     *
+     * Neighbours are found by position, not by index, so they still work when
+     * this incident no longer matches the filters, as after a status change.
+     *
+     * @param  Builder<self>  $list
+     */
+    public function previousIdIn(Builder $list): ?int
+    {
+        return $list
+            ->whereRowValues(['created_at', 'id'], '>', [$this->created_at, $this->id])
+            ->oldest()
+            ->oldest('id')
+            ->value('id');
+    }
+
+    /**
+     * The incident shown just after this one in the list.
+     *
+     * @param  Builder<self>  $list
+     */
+    public function nextIdIn(Builder $list): ?int
+    {
+        return $list
+            ->whereRowValues(['created_at', 'id'], '<', [$this->created_at, $this->id])
+            ->latest()
+            ->latest('id')
+            ->value('id');
+    }
+
+    /**
      * @param  Builder<self>  $query
      */
     #[Scope]

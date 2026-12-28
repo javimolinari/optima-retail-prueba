@@ -11,17 +11,25 @@
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
 <body>
-    <header class="app-header text-white py-3 mb-4">
-        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <header class="app-header text-white py-1 py-lg-3 mb-3 mb-lg-4">
+        <div class="container d-flex justify-content-between align-items-center gap-2 gap-lg-3">
             <div>
-                <a class="h5 mb-0 text-white text-decoration-none touch-target" href="{{ route('incidents.index') }}">{{ config('app.name') }}</a>
-                <p class="mb-0 small text-white-50">Registra incidencias, sigue su estado y consulta quién cambió qué y cuándo.</p>
+                <a class="app-name text-white text-decoration-none touch-target" href="{{ route('incidents.index') }}">{{ config('app.name') }}</a>
+                <p class="d-none d-lg-block mb-0 small text-white-50">Registra incidencias, sigue su estado y consulta quién cambió qué y cuándo.</p>
             </div>
             @auth
-                <form class="d-flex align-items-center gap-3" method="POST" action="{{ route('logout') }}">
+                <form class="d-flex align-items-center gap-lg-3" method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <span><i class="bi bi-person me-1" aria-hidden="true"></i>{{ auth()->user()->name }}</span>
-                    <button class="btn btn-outline-light" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Cerrar sesión</button>
+                    <span class="d-none d-lg-inline"><i class="bi bi-person me-1" aria-hidden="true"></i>{{ auth()->user()->name }}</span>
+                    <div class="dropdown d-lg-none">
+                        <button class="btn btn-outline-light" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Usuario">
+                            <i class="bi bi-person-circle" aria-hidden="true"></i>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end px-3">{{ auth()->user()->name }}</div>
+                    </div>
+                    <button class="btn btn-outline-light" type="submit" aria-label="Cerrar sesión">
+                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i><span class="d-none d-lg-inline">Cerrar sesión</span>
+                    </button>
                 </form>
             @endauth
         </div>

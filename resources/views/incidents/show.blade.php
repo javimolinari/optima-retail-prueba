@@ -3,9 +3,12 @@
 @section('title', "Incidencia #{$incident->id}")
 
 @section('content')
-    <a class="d-inline-block mb-3 touch-target" href="{{ route('incidents.index') }}"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver al listado</a>
+    {{-- Loaded before the content so that the slide starts with its first paint. --}}
+    <script src="{{ asset('js/incident-slide.js') }}"></script>
 
-    <div class="row g-4">
+    <a class="d-none d-lg-inline-block mb-3" href="{{ route('incidents.index', $listQuery) }}"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver al listado</a>
+
+    <div class="row g-4 incident-detail">
         <div class="col-lg-8">
             <section class="surface mb-4">
                 <h1 class="surface-header px-4 text-break">#{{ $incident->id }} · {{ $incident->title }}</h1>
@@ -100,6 +103,23 @@
         </div>
     </div>
 
+    <nav class="bottom-bar d-lg-none" aria-label="Navegación entre incidencias">
+        <a class="btn btn-outline-dark" href="{{ route('incidents.index', $listQuery) }}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Volver</a>
+        <div class="d-flex gap-2">
+            @foreach ([
+                ['previous', $previousId, 'Incidencia anterior', 'bi-chevron-double-left'],
+                ['next', $nextId, 'Incidencia siguiente', 'bi-chevron-double-right'],
+            ] as [$direction, $id, $label, $icon])
+                @if ($id === null)
+                    <button class="btn btn-outline-dark" type="button" aria-label="{{ $label }}" disabled><i class="bi {{ $icon }}" aria-hidden="true"></i></button>
+                @else
+                    <a class="btn btn-outline-dark" href="{{ route('incidents.show', ['incident' => $id, ...$listQuery]) }}"
+                       data-slide-to="{{ $direction }}" aria-label="{{ $label }}"><i class="bi {{ $icon }}" aria-hidden="true"></i></a>
+                @endif
+            @endforeach
+        </div>
+    </nav>
+
     <div class="modal fade" id="status-modal" tabindex="-1" aria-labelledby="status-modal-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <form class="modal-content" method="POST" action="{{ route('incidents.status.update', $incident) }}" novalidate>
@@ -112,16 +132,17 @@
 
                 <div id="status-step-choose">
                     <div class="modal-body">
-                        <label class="form-label" for="new-status">Nuevo estado</label>
-                        <select class="form-select" id="new-status" name="status" autocomplete="off" aria-describedby="new-status-error">
-                            <option value="">Selecciona…</option>
+                        <fieldset class="d-grid gap-2" aria-describedby="new-status-error">
+                            <legend class="fs-6">Nuevo estado</legend>
                             @foreach ($incident->status->allowedTransitions() as $target)
-                                <option value="{{ $target->value }}" data-label="{{ $target->label() }}">
+                                <label class="status-option">
+                                    <input class="form-check-input m-0" type="radio" name="status" value="{{ $target->value }}"
+                                           data-label="{{ $target->label() }}" autocomplete="off" @checked($loop->count === 1)>
                                     {{ $target->label() }}{{ $incident->status->isReopening($target) ? ' (reabrir)' : '' }}
-                                </option>
+                                </label>
                             @endforeach
-                        </select>
-                        <div class="invalid-feedback" id="new-status-error">Selecciona el nuevo estado.</div>
+                        </fieldset>
+                        <div class="d-none small text-danger mt-2" id="new-status-error" role="alert">Selecciona el nuevo estado.</div>
                     </div>
                     <div class="modal-footer">
                         <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Salir</button>

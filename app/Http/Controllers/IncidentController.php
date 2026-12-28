@@ -11,6 +11,7 @@ use App\Http\Requests\UpdateIncidentStatusRequest;
 use App\Models\Incident;
 use App\Services\IncidentStatusService;
 use DomainException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,15 +23,8 @@ class IncidentController extends Controller
 
     public function index(Request $request): View
     {
-        // Unknown or malformed filter values are treated as "no filter".
-        $status = IncidentStatus::tryFrom($this->queryText($request, 'status'));
-        $priority = IncidentPriority::tryFrom($this->queryText($request, 'priority'));
-        $search = $this->queryText($request, 'q');
-
-        $incidents = Incident::query()
-            ->withStatus($status)
-            ->withPriority($priority)
-            ->search($search)
+        $listQuery = $this->listQuery($request);
+        $incidents = $this->filteredIncidents($listQuery)
             ->withCount('comments')
             ->latest()
             ->latest('id')
@@ -39,7 +33,7 @@ class IncidentController extends Controller
         return view('incidents.index', [
             'incidents' => $incidents,
             'statusCounts' => $incidents->countBy(fn (Incident $incident): string => $incident->status->value),
-            'filters' => ['status' => $status, 'priority' => $priority, 'q' => $search],
+            'filters' => $listQuery,
         ]);
     }
 
@@ -52,14 +46,21 @@ class IncidentController extends Controller
             ->with('success', 'Incidencia creada correctamente.');
     }
 
-    public function show(Incident $incident): View
+    public function show(Request $request, Incident $incident): View
     {
+        $listQuery = $this->listQuery($request);
+
         $incident->load([
             'logs' => fn (HasMany $query): HasMany => $query->latest()->latest('id'),
             'comments' => fn (HasMany $query): HasMany => $query->oldest()->oldest('id'),
         ]);
 
-        return view('incidents.show', ['incident' => $incident]);
+        return view('incidents.show', [
+            'incident' => $incident,
+            'listQuery' => $listQuery,
+            'previousId' => $incident->previousIdIn($this->filteredIncidents($listQuery)),
+            'nextId' => $incident->nextIdIn($this->filteredIncidents($listQuery)),
+        ]);
     }
 
     public function updateStatus(UpdateIncidentStatusRequest $request, Incident $incident): RedirectResponse
@@ -71,20 +72,38 @@ class IncidentController extends Controller
             );
         } catch (DomainException $exception) {
             // Another request changed the status after this one was validated.
-            return redirect()
-                ->route('incidents.show', $incident)
+            return back(fallback: route('incidents.show', $incident))
                 ->withErrors(['status' => $exception->getMessage()]);
         }
 
-        return redirect()
-            ->route('incidents.show', $incident)
+        // Back, not a fixed route, so that the search in the URL is kept.
+        return back(fallback: route('incidents.show', $incident))
             ->with('success', "Estado actualizado a «{$incident->status->label()}».");
     }
 
-    private function queryText(Request $request, string $key): string
+    /**
+     * The search of the list, which the detail page keeps in its own URL.
+     *
+     * @return array<string, string>
+     */
+    private function listQuery(Request $request): array
     {
-        $value = $request->query($key);
+        $values = array_filter($request->only(['q', 'status', 'priority']), is_string(...));
 
-        return is_string($value) ? trim($value) : '';
+        return array_filter(array_map(trim(...), $values), fn (string $value): bool => $value !== '');
+    }
+
+    /**
+     * Unknown filter values are treated as "no filter".
+     *
+     * @param  array<string, string>  $listQuery
+     * @return Builder<Incident>
+     */
+    private function filteredIncidents(array $listQuery): Builder
+    {
+        return Incident::query()
+            ->withStatus(IncidentStatus::tryFrom($listQuery['status'] ?? ''))
+            ->withPriority(IncidentPriority::tryFrom($listQuery['priority'] ?? ''))
+            ->search($listQuery['q'] ?? '');
     }
 }

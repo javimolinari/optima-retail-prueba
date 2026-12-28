@@ -72,7 +72,7 @@ Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se
 ### Ejercicio 1: interfaz
 
 1. Abre <http://localhost:8000/incidents>. Verás los contadores por estado, el buscador y 18 incidencias.
-2. Abre las herramientas de desarrollo del navegador y elige un ancho de 768 px o menos. Cada fila de la tabla pasa a ser una tarjeta.
+2. Abre las herramientas de desarrollo del navegador y elige un ancho de 768 px o menos. Cada fila de la tabla pasa a ser una tarjeta. Al abrir una incidencia aparece una botonera inferior con **Volver** y dos flechas, que recorren las incidencias en el orden del listado y respetan la búsqueda.
 3. Pulsa **Nueva incidencia** y después **Crear incidencia** sin rellenar nada. Aparece un error en cada campo obligatorio.
 4. Rellena título, prioridad y solicitante, y créala. Se abre la ficha #19, con «Incidencia creada» en el historial, a nombre de Lucía Ferrer.
 5. Añade un comentario. También queda firmado por Lucía Ferrer, sin pedir ningún nombre.
