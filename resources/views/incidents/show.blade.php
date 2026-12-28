@@ -26,7 +26,7 @@
                 </dl>
             </section>
 
-            <section class="p-4">
+            <section class="surface p-4">
                 <h2><i class="bi bi-chat-left-text me-2" aria-hidden="true"></i>Comentarios ({{ $incident->comments->count() }})</h2>
                 @forelse ($incident->comments as $comment)
                     <article class="border-bottom py-2">
@@ -59,19 +59,21 @@
                 <form id="status-form" method="POST" action="{{ route('incidents.status.update', $incident) }}" novalidate>
                     @csrf
                     @method('PATCH')
-                    <div class="d-flex flex-wrap gap-2">
+                    <label class="form-label" for="new-status">Nuevo estado</label>
+                    <select id="new-status" name="status" autocomplete="off" @class(['form-select', 'is-invalid' => $errors->has('status')])>
+                        <option value="">{{ $incident->status->label() }} (estado actual)</option>
                         @foreach ($incident->status->allowedTransitions() as $target)
-                            <button class="btn btn-outline-dark" type="submit" name="status" value="{{ $target->value }}"
-                                    data-target-label="{{ $target->label() }}">
-                                {{ $incident->status->isReopening($target) ? 'Reabrir' : "Pasar a «{$target->label()}»" }}
-                            </button>
+                            <option value="{{ $target->value }}" data-label="{{ $target->label() }}">
+                                {{ $target->label() }}{{ $incident->status->isReopening($target) ? ' (reabrir)' : '' }}
+                            </option>
                         @endforeach
-                    </div>
-                    @error('status')<div class="text-danger small mt-2" role="alert">{{ $message }}</div>@enderror
+                    </select>
+                    @error('status')<div class="invalid-feedback" role="alert">{{ $message }}</div>@enderror
+                    <noscript><button class="btn btn-primary mt-3" type="submit">Cambiar estado</button></noscript>
                 </form>
             </section>
 
-            <section class="p-4">
+            <section class="surface p-4">
                 <h2 class="mb-3"><i class="bi bi-clock-history me-2" aria-hidden="true"></i>Historial de cambios</h2>
                 <ol class="timeline">
                     @forelse ($incident->logs as $log)
@@ -105,6 +107,25 @@
                 </ol>
                 <p class="small text-secondary mt-3 mb-0">Horas en {{ config('app.timezone') }}.</p>
             </section>
+        </div>
+    </div>
+
+    <div class="modal fade" id="status-modal" tabindex="-1" aria-labelledby="status-modal-title" aria-describedby="status-modal-text" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="status-modal-title">Confirmar cambio de estado</h2>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body" id="status-modal-text">
+                    La incidencia #{{ $incident->id }} pasará de «{{ $incident->status->label() }}» a
+                    <strong>«<span id="status-modal-target"></span>»</strong>. El cambio quedará en el historial.
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" type="submit" form="status-form" id="status-modal-confirm">Cambiar estado</button>
+                </div>
+            </div>
         </div>
     </div>
 @endsection

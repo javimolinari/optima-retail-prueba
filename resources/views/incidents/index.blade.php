@@ -57,7 +57,7 @@
         </form>
     </section>
 
-    <form class="mb-4" method="GET" action="{{ route('incidents.index') }}">
+    <form class="surface p-3 mb-3" method="GET" action="{{ route('incidents.index') }}">
         <h2>Buscar en todas las incidencias</h2>
         <div class="row g-2 align-items-end">
             <div class="col-lg-5">
@@ -90,8 +90,9 @@
         </div>
     </form>
 
-    <section class="mb-3" aria-label="Resultados por estado">
-        <div class="row g-2 mb-3">
+    <section class="surface p-3 mb-3" aria-labelledby="status-counts-title">
+        <h2 id="status-counts-title">Resultados por estado</h2>
+        <div class="row g-2">
             @foreach (App\Enums\IncidentStatus::cases() as $status)
                 <div class="col-6 col-lg-3">
                     <span class="count" data-counter="{{ $status->value }}">{{ $statusCounts->get($status->value, 0) }}</span>
@@ -100,14 +101,19 @@
                 </div>
             @endforeach
         </div>
-        <div class="d-flex flex-wrap align-items-center gap-2" id="quick-filter" role="group" aria-label="Filtro rápido por estado">
-            <span class="small text-secondary">Filtro rápido sobre estos {{ $incidents->count() }} resultados:</span>
-            <button class="btn btn-outline-dark active" type="button" data-quick-status="" aria-pressed="true">Todas</button>
-            @foreach (App\Enums\IncidentStatus::cases() as $status)
-                <button class="btn btn-outline-dark" type="button" data-quick-status="{{ $status->value }}" aria-pressed="false">{{ $status->label() }}</button>
-            @endforeach
-        </div>
     </section>
+
+    @if ($incidents->isNotEmpty())
+        <section class="surface p-3 mb-3" id="quick-filter" aria-labelledby="quick-filter-title">
+            <h2 id="quick-filter-title">Filtro rápido sobre estos {{ $incidents->count() }} resultados</h2>
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-outline-dark active" type="button" data-quick-status="" aria-pressed="true">Todas</button>
+                @foreach (App\Enums\IncidentStatus::cases() as $status)
+                    <button class="btn btn-outline-dark" type="button" data-quick-status="{{ $status->value }}" aria-pressed="false">{{ $status->label() }}</button>
+                @endforeach
+            </div>
+        </section>
+    @endif
 
     @if ($incidents->isEmpty())
         <div class="surface text-center p-5">

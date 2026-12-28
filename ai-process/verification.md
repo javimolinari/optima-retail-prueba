@@ -65,7 +65,7 @@ Laravel 13 acepta una petición sin token válido si el navegador la marca como 
 | Migraciones | Crear las tres tablas, revertirlas y volver a crearlas | Funciona en ambos sentidos |
 | Claves foráneas | Consultar el esquema creado | `incident_logs` y `incident_comments` apuntan a `incidents` con borrado en cascada |
 | Índices | Consultar el esquema creado | `(status, priority)` y `created_at` en `incidents`; `(incident_id, created_at)` en las otras dos tablas |
-| Estados centralizados | Buscar estados escritos a mano fuera del enum | Solo dos: el valor por defecto de la migración y la lista del JavaScript que pide confirmación. Ninguno define transiciones |
+| Estados centralizados | Buscar estados escritos a mano fuera del enum | Solo dos: el valor por defecto de la migración y la lista del JavaScript que pide confirmación (retirada después: ahora se confirma cualquier cambio). Ninguno define transiciones |
 | Transiciones coherentes | Probar las 16 combinaciones | Se aceptan las 6 permitidas y se rechazan las otras 10 |
 | Cambios críticos registrados | Contar los registros tras cada transición y al crear | Exactamente uno por cambio, y `reopened` al reabrir |
 | Transacciones | Provocar un fallo al escribir el registro | Se revierte todo: ni cambia el estado ni se crea la incidencia |

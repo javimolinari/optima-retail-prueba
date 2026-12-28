@@ -87,9 +87,9 @@ Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se
    php artisan db:table incident_comments
    ```
 
-2. Abre <http://localhost:8000/incidents/15>, que está abierta. Solo se ofrece **Pasar a «En revisión»**, porque no se puede resolver sin revisarla antes.
-3. Pulsa ese botón. Cambia el estado y aparece una entrada nueva en el historial, escrita en la misma transacción.
-4. Pulsa **Pasar a «Resuelta»**, acepta la confirmación y pulsa **Reabrir**. El último cambio queda registrado como «Reapertura», no como «Cambio de estado».
+2. Abre <http://localhost:8000/incidents/15>, que está abierta. En **Nuevo estado** solo se ofrece «En revisión», porque no se puede resolver sin revisarla antes.
+3. Elígelo y confirma en la ventana. Cambia el estado y aparece una entrada nueva en el historial, escrita en la misma transacción.
+4. Elige «Resuelta» y confirma. Después elige «Abierta (reabrir)» y confirma. El último cambio queda registrado como «Reapertura», no como «Cambio de estado».
 
 ### Ejercicio 3: filtros en el servidor
 
@@ -99,7 +99,7 @@ Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se
 ### Ejercicio 4: JavaScript
 
 1. En <http://localhost:8000/incidents>, pulsa **Bloqueada** en «Filtro rápido sobre estos resultados». La lista cambia sin recargar y los contadores pasan a mostrar «2 de 2» y «0 de N».
-2. Abre <http://localhost:8000/incidents/7> y pulsa **Pasar a «Bloqueada»**. Si cancelas la confirmación, no cambia nada.
+2. Abre <http://localhost:8000/incidents/7> y elige «Bloqueada» en **Nuevo estado**. Se abre una ventana de confirmación. Si cancelas, no cambia nada y el selector vuelve al estado actual.
 
 ### Ejercicio 5: diagnóstico
 

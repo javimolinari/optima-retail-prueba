@@ -3,6 +3,7 @@
     --ink: #1c2733;
     --accent: #0b57c2;
     --line: #d9dee5;
+    --outline: #b4bdc8;
     --canvas: #f3f5f8;
 }
 
@@ -39,9 +40,10 @@ h2 { font-size: 1.125rem; }
     box-shadow: 0 0 0 2px #fff;
 }
 
-/* The main content of each page: the only raised, white surface. */
+/* Every group of related content: a white, outlined box. */
 .surface {
     background: #fff;
+    border: 1px solid var(--outline);
     border-radius: .5rem;
     box-shadow: 0 1px 3px rgb(28 39 51 / 18%);
 }
@@ -75,7 +77,7 @@ h2 { font-size: 1.125rem; }
     .touch-target { display: inline-flex; align-items: center; }
 
     /* Each table row becomes a card of label/value pairs. */
-    .incident-table { background: none; box-shadow: none; }
+    .incident-table { background: none; border: 0; box-shadow: none; }
     .incident-table, .incident-table tbody, .incident-table tr { display: block; }
     .incident-table thead { display: none; }
     .incident-table tr {
@@ -83,6 +85,7 @@ h2 { font-size: 1.125rem; }
         padding: .5rem 0;
         overflow: hidden;
         background: #fff;
+        border: 1px solid var(--outline);
         border-radius: .5rem;
         box-shadow: 0 1px 3px rgb(28 39 51 / 18%);
     }
