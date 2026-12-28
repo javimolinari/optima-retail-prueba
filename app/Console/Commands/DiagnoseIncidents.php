@@ -54,7 +54,7 @@ class DiagnoseIncidents extends Command
         }
 
         $this->info(sprintf(
-            'Total: %d hallazgos, %d con reparación segura y %d para revisión manual.',
+            'Hallazgos: %d. Con reparación segura: %d. Para revisión manual: %d.',
             count($findings),
             count($repairable),
             count($manual),
