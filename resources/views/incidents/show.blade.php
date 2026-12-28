@@ -95,7 +95,6 @@
                             <li class="text-secondary">Esta incidencia no tiene historial. Es una anomalía: ejecuta el diagnóstico.</li>
                         @endforelse
                     </ol>
-                    <p class="small text-secondary mt-3 mb-0">Horas en {{ config('app.timezone') }}.</p>
                     <button class="btn btn-primary mt-3" type="button" data-bs-toggle="modal" data-bs-target="#status-modal">Cambiar estado</button>
                     @error('status')<div class="text-danger small mt-2" role="alert">{{ $message }}</div>@enderror
                 </div>

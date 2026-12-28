@@ -181,5 +181,4 @@
             </div>
         @endif
     </section>
-    <p class="small text-secondary mt-3">Horas en {{ config('app.timezone') }}.</p>
 @endsection
