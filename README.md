@@ -37,11 +37,23 @@ No hace falta Node ni ningún paso de compilación. Bootstrap se carga desde un 
 
    `migrate:fresh` borra todas las tablas de `incidencias` antes de crearlas.
 
-5. Arranca la aplicación y abre <http://localhost:8000>:
+5. Arranca la aplicación, abre <http://localhost:8000> e inicia sesión con uno de los usuarios de prueba:
 
    ```sh
    php artisan serve
    ```
+
+## Usuarios de prueba
+
+Los tres tienen la misma contraseña: `incidencias-demo`.
+
+| Nombre | Correo |
+| --- | --- |
+| Lucía Ferrer | `lucia.ferrer@example.com` |
+| Diego Navarro | `diego.navarro@example.com` |
+| Andrés Vega | `andres.vega@example.com` |
+
+Son credenciales públicas, solo para uso local. No ejecutes el seeder en un entorno real.
 
 ## Tests
 
@@ -55,13 +67,15 @@ Usan MySQL y la base de datos `incidencias_testing` (definida en `phpunit.xml`),
 
 Los pasos suponen datos recién cargados con `php artisan migrate:fresh --seed` y el servidor en marcha. Conviene seguirlos en orden.
 
+Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se abre el formulario de acceso. Entra como `lucia.ferrer@example.com` y volverás al listado.
+
 ### Ejercicio 1: interfaz
 
 1. Abre <http://localhost:8000/incidents>. Verás los contadores por estado, el buscador y 18 incidencias.
 2. Reduce la ventana a 375 px de ancho. Cada fila de la tabla pasa a ser una tarjeta.
 3. Pulsa **Nueva incidencia** y después **Crear incidencia** sin rellenar nada. Aparece un error en cada campo obligatorio.
-4. Rellena título, prioridad, solicitante y tu nombre, y créala. Se abre la ficha #19, con «Incidencia creada» en el historial.
-5. Añade un comentario. Tu nombre ya aparece rellenado.
+4. Rellena título, prioridad y solicitante, y créala. Se abre la ficha #19, con «Incidencia creada» en el historial, a nombre de Lucía Ferrer.
+5. Añade un comentario. También queda firmado por Lucía Ferrer, sin pedir ningún nombre.
 
 ### Ejercicio 2: base de datos y modelo de datos
 
@@ -194,7 +208,16 @@ Una incidencia sin ningún registro también es una anomalía, porque la creaci�
 - **Bootstrap en lugar de Tailwind.** Aporta componentes y rejilla desde un CDN, mientras que Tailwind necesita un paso de compilación para usarse bien en producción. La versión está fijada y lleva hash de integridad.
 - **Sin capa de repositorios.** Solo hay una fuente de datos y Eloquent ya cubre el acceso. Los filtros son *scopes* del modelo.
 - **Sin Node.** Se han eliminado `package.json`, `vite.config.js`, `.npmrc`, `resources/css` y `resources/js`, junto con los pasos de npm en `composer.json`.
-- **Sin autenticación.** El nombre de quien actúa se guarda en la sesión y se puede cambiar en cada formulario. Sirve para la trazabilidad de esta prueba, pero no acredita la identidad de nadie.
+
+### Autenticación
+
+**Autenticación mínima de sesión.** El enunciado indica que la autenticación completa no es necesaria. Aun así he implementado un acceso de sesión mínimo, porque la trazabilidad es el núcleo de este ejercicio y un registro cuyo actor es un campo de texto editable no garantiza nada: cualquiera puede firmar una acción con el nombre de otra persona. Con sesión, el actor de cada log y de cada comentario se lee del usuario autenticado dentro del servicio, y no puede suministrarse desde la petición.
+
+Queda deliberadamente fuera: registro de usuarios, recuperación y cambio de contraseña, verificación por correo, edición de perfil, roles y permisos. Los usuarios se cargan desde el seeder y sus credenciales figuran en «Usuarios de prueba».
+
+`requester_name` sigue siendo un campo libre: el solicitante es quien reporta la incidencia y no tiene por qué ser el usuario que la gestiona.
+
+Hay una excepción: los registros que reconstruye `incidents:diagnose` se firman como «Diagnóstico automático», porque el comando se ejecuta en la consola, sin sesión.
 
 ### Limitaciones conocidas
 

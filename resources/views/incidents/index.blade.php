@@ -50,13 +50,6 @@
                            @class(['form-control', 'is-invalid' => $errors->has('assigned_to')])>
                     @error('assigned_to')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
-                <div class="col-md-4">
-                    <label class="form-label" for="actor_name">Tu nombre</label>
-                    <input id="actor_name" name="actor_name" maxlength="120" value="{{ old('actor_name', session('actor_name')) }}"
-                           @class(['form-control', 'is-invalid' => $errors->has('actor_name')])>
-                    @error('actor_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    <div class="form-text">Quién la registra. Se recordará durante la sesión.</div>
-                </div>
             </div>
             <div class="mt-3">
                 <button class="btn btn-primary" type="submit">Crear incidencia</button>

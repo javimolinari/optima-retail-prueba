@@ -43,12 +43,6 @@
                 <form class="mt-3" method="POST" action="{{ route('incidents.comments.store', $incident) }}" novalidate>
                     @csrf
                     <div class="mb-3">
-                        <label class="form-label" for="author_name">Tu nombre</label>
-                        <input id="author_name" name="author_name" maxlength="120" value="{{ old('author_name', session('actor_name')) }}"
-                               @class(['form-control', 'is-invalid' => $errors->has('author_name')])>
-                        @error('author_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    </div>
-                    <div class="mb-3">
                         <label class="form-label" for="body">Comentario</label>
                         <textarea id="body" name="body" rows="3"
                                   @class(['form-control', 'is-invalid' => $errors->has('body')])>{{ old('body') }}</textarea>
@@ -65,12 +59,6 @@
                 <form id="status-form" method="POST" action="{{ route('incidents.status.update', $incident) }}" novalidate>
                     @csrf
                     @method('PATCH')
-                    <div class="mb-3">
-                        <label class="form-label" for="actor_name">Tu nombre</label>
-                        <input id="actor_name" name="actor_name" maxlength="120" value="{{ old('actor_name', session('actor_name')) }}"
-                               @class(['form-control', 'is-invalid' => $errors->has('actor_name')])>
-                        @error('actor_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    </div>
                     <div class="d-flex flex-wrap gap-2">
                         @foreach ($incident->status->allowedTransitions() as $target)
                             <button class="btn btn-outline-dark" type="submit" name="status" value="{{ $target->value }}"

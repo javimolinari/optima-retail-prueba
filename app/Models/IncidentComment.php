@@ -8,7 +8,11 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['author_name', 'body'])]
+/**
+ * `author_name` is deliberately not fillable: IncidentStatusService sets it
+ * from the authenticated user.
+ */
+#[Fillable(['body'])]
 class IncidentComment extends Model
 {
     /**

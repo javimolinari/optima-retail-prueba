@@ -13,6 +13,6 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(InconsistentDataSeeder::class);
+        $this->call([UserSeeder::class, InconsistentDataSeeder::class]);
     }
 }

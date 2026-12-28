@@ -45,10 +45,7 @@ class IncidentController extends Controller
 
     public function store(StoreIncidentRequest $request): RedirectResponse
     {
-        $actorName = $request->validated('actor_name');
-        $request->session()->put('actor_name', $actorName);
-
-        $incident = $this->statusService->create($request->safe()->except('actor_name'), $actorName);
+        $incident = $this->statusService->create($request->validated());
 
         return redirect()
             ->route('incidents.show', $incident)
@@ -67,14 +64,10 @@ class IncidentController extends Controller
 
     public function updateStatus(UpdateIncidentStatusRequest $request, Incident $incident): RedirectResponse
     {
-        $actorName = $request->validated('actor_name');
-        $request->session()->put('actor_name', $actorName);
-
         try {
             $incident = $this->statusService->changeStatus(
                 $incident,
                 IncidentStatus::from($request->validated('status')),
-                $actorName,
             );
         } catch (DomainException $exception) {
             // Another request changed the status after this one was validated.

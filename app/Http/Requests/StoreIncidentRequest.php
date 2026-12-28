@@ -20,7 +20,6 @@ class StoreIncidentRequest extends IncidentFormRequest
             'priority' => ['bail', 'required', 'string', Rule::enum(IncidentPriority::class)],
             'requester_name' => ['bail', 'required', 'string', 'max:120'],
             'assigned_to' => ['bail', 'nullable', 'string', 'max:120'],
-            'actor_name' => ['bail', 'required', 'string', 'max:120'],
         ];
     }
 
@@ -48,7 +47,6 @@ class StoreIncidentRequest extends IncidentFormRequest
             'priority' => 'prioridad',
             'requester_name' => 'solicitante',
             'assigned_to' => 'asignada a',
-            'actor_name' => 'tu nombre',
         ];
     }
 }

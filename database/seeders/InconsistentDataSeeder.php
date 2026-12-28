@@ -6,9 +6,11 @@ namespace Database\Seeders;
 
 use App\Enums\IncidentStatus;
 use App\Models\Incident;
+use App\Models\User;
 use App\Services\IncidentStatusService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * Seeds 15 coherent incidents plus exactly three inconsistent ones.
@@ -42,6 +44,7 @@ class InconsistentDataSeeder extends Seeder
             $this->seedDuplicatedLog();
         } finally {
             Carbon::setTestNow();
+            Auth::forgetUser();
         }
     }
 
@@ -71,7 +74,7 @@ class InconsistentDataSeeder extends Seeder
 
             foreach ($comments as $comment) {
                 Carbon::setTestNow(now()->addMinutes(30));
-                $incident->comments()->create(['author_name' => $assignee ?? $requester, 'body' => $comment]);
+                $this->statusService->addComment($incident, $comment);
             }
         }
     }
@@ -141,17 +144,21 @@ class InconsistentDataSeeder extends Seeder
         $createdAt = Carbon::today()->subDays($daysAgo)->setTime(9, 15);
         Carbon::setTestNow($createdAt);
 
+        // The service signs everything as the authenticated user, so act as the
+        // assignee, or as the first seeded user when nobody is assigned.
+        Auth::setUser(User::query()->where('name', $assignee ?? 'Lucía Ferrer')->firstOrFail());
+
         $incident = $this->statusService->create([
             'title' => $title,
             'description' => $description,
             'priority' => $priority,
             'requester_name' => $requester,
             'assigned_to' => $assignee,
-        ], $requester);
+        ]);
 
         foreach ($trail as [$status, $hours]) {
             Carbon::setTestNow($createdAt->copy()->addHours($hours));
-            $incident = $this->statusService->changeStatus($incident, $status, $assignee ?? $requester);
+            $incident = $this->statusService->changeStatus($incident, $status);
         }
 
         return $incident;

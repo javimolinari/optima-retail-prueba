@@ -40,9 +40,18 @@
 </head>
 <body class="bg-body-tertiary">
     <header class="bg-dark text-white py-3 mb-4">
-        <div class="container">
-            <a class="h4 text-white text-decoration-none" href="{{ route('incidents.index') }}">{{ config('app.name') }}</a>
-            <p class="mb-0 small text-white-50">Registra incidencias, sigue su estado y consulta quién cambió qué y cuándo.</p>
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <a class="h4 text-white text-decoration-none" href="{{ route('incidents.index') }}">{{ config('app.name') }}</a>
+                <p class="mb-0 small text-white-50">Registra incidencias, sigue su estado y consulta quién cambió qué y cuándo.</p>
+            </div>
+            @auth
+                <form class="d-flex align-items-center gap-3" method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <span>{{ auth()->user()->name }}</span>
+                    <button class="btn btn-outline-light" type="submit">Cerrar sesión</button>
+                </form>
+            @endauth
         </div>
     </header>
 
@@ -52,7 +61,7 @@
         @endif
 
         @if ($errors->any())
-            <div class="alert alert-danger" role="alert">No se ha guardado nada. Revisa los campos marcados.</div>
+            <div class="alert alert-danger" role="alert">Revisa los campos marcados.</div>
         @endif
 
         @yield('content')

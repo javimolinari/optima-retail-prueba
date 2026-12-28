@@ -8,7 +8,7 @@ use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Base for the incident forms, whose fields are all plain text.
+ * Base for the application's forms, whose fields are all plain text.
  */
 abstract class IncidentFormRequest extends FormRequest
 {
