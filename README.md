@@ -8,8 +8,9 @@ Aplicación Laravel para registrar incidencias, moverlas por un ciclo de estados
 - Composer 2.x
 - Git
 - MySQL 8.x
+- Node: no se necesita, porque no hay ningún paso de compilación
 
-No hace falta Node ni ningún paso de compilación. Bootstrap se carga desde un CDN, así que el navegador necesita conexión a internet.
+Bootstrap se carga desde un CDN, así que el navegador necesita conexión a internet.
 
 ## Instalación
 
@@ -141,6 +142,11 @@ Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se
 ## Ejercicio 5: diagnóstico de incoherencias
 
 `InconsistentDataSeeder` crea 15 incidencias coherentes y tres con un problema deliberado: #16, #17 y #18. `incidents:diagnose` las busca comprobando cuatro invariantes, es decir, cuatro condiciones que siempre deben cumplirse.
+
+```sh
+php artisan incidents:diagnose --dry-run   # solo informa, no escribe nada
+php artisan incidents:diagnose             # aplica las reparaciones seguras
+```
 
 ### Invariantes
 
