@@ -99,10 +99,10 @@ class DiagnoseIncidents extends Command
     private function typeLabel(string $type): string
     {
         return match ($type) {
-            IncidentConsistencyService::DUPLICATED_LOG => 'Registro duplicado',
-            IncidentConsistencyService::MISSING_RESOLUTION => 'Resuelta sin registro de resolución',
-            IncidentConsistencyService::STATUS_MISMATCH => 'Estado distinto del último registro',
-            IncidentConsistencyService::NO_LOGS => 'Sin historial',
+            IncidentConsistencyService::I4_DUPLICATED_LOG => 'Registro duplicado',
+            IncidentConsistencyService::I3_MISSING_RESOLUTION => 'Resuelta sin registro de resolución',
+            IncidentConsistencyService::I2_STATUS_MISMATCH => 'Estado distinto del último registro',
+            IncidentConsistencyService::I1_NO_LOGS => 'Sin historial',
         };
     }
 
@@ -118,9 +118,9 @@ class DiagnoseIncidents extends Command
     private function manualReason(string $type): string
     {
         return match ($type) {
-            IncidentConsistencyService::STATUS_MISMATCH => 'no hay información suficiente para saber si el dato erróneo es el estado o el registro.',
-            IncidentConsistencyService::MISSING_RESOLUTION => 'el último estado registrado no permite pasar a resuelta, así que falta más de un registro.',
-            IncidentConsistencyService::NO_LOGS => 'no queda ningún rastro a partir del cual reconstruir lo ocurrido.',
+            IncidentConsistencyService::I2_STATUS_MISMATCH => 'no hay información suficiente para saber si el dato erróneo es el estado o el registro.',
+            IncidentConsistencyService::I3_MISSING_RESOLUTION => 'el último estado registrado no permite pasar a resuelta, así que falta más de un registro.',
+            IncidentConsistencyService::I1_NO_LOGS => 'no queda ningún rastro a partir del cual reconstruir lo ocurrido.',
         };
     }
 }

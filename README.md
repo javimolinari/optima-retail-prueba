@@ -128,74 +128,129 @@ Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se
 | Bloqueada (`blocked`) | En revisión, Resuelta |
 | Resuelta (`resolved`) | Abierta (reapertura) |
 
-## Diagnóstico de incoherencias
+## Ejercicio 5: diagnóstico de incoherencias
 
-`InconsistentDataSeeder` crea 15 incidencias coherentes y tres con un problema deliberado. Las consultas siguientes son equivalentes a las de `IncidentConsistencyService`.
+`InconsistentDataSeeder` crea 15 incidencias coherentes y tres con un problema deliberado: #16, #17 y #18. `incidents:diagnose` las busca comprobando cuatro invariantes, es decir, cuatro condiciones que siempre deben cumplirse.
 
-### 1. Resuelta sin registro de resolución (#16)
+### Invariantes
+
+1. **I1.** Toda incidencia tiene al menos un registro.
+2. **I2.** El estado actual de la incidencia es igual al `new_value` de su último registro con estado.
+3. **I3.** Una incidencia resuelta tiene un registro de su resolución.
+4. **I4.** No hay dos registros idénticos de la misma incidencia.
+
+### Consultas
+
+Cada consulta busca lo contrario de una invariante. Son las que ejecuta `IncidentConsistencyService`, copiadas literalmente.
+
+Una misma incidencia puede incumplir dos invariantes a la vez. Para informar de ella una sola vez, I3 excluye lo que ya detecta I1, e I2 excluye lo que ya detecta I3.
+
+#### I1: sin ningún registro
 
 ```sql
-SELECT i.id
+SELECT i.id, i.title
 FROM incidents i
-WHERE i.status = 'resolved'
-  AND EXISTS (SELECT 1 FROM incident_logs l WHERE l.incident_id = i.id)
-  AND NOT EXISTS (SELECT 1 FROM incident_logs l WHERE l.incident_id = i.id AND l.new_value = 'resolved');
+LEFT JOIN incident_logs l ON l.incident_id = i.id
+WHERE l.id IS NULL
+ORDER BY i.id
 ```
 
-**Por qué la encuentra:** toda resolución normal escribe un registro con `new_value = 'resolved'`. Si la incidencia está resuelta y ese registro no existe, el estado se cambió por otra vía.
+El `LEFT JOIN` conserva todas las incidencias y deja `l.id` a `NULL` en las que no tienen registros. Crear una incidencia siempre escribe uno, así que su ausencia indica que se insertó o se borró algo fuera de la aplicación. Los datos de ejemplo no incluyen ningún caso.
 
-**Qué se hace:** se reconstruye el registro si el último estado registrado permite pasar a `resolved`. Si no lo permite, falta más de un paso y se deja para revisión manual. El registro reconstruido:
-
-- lleva `reconstructed: true` y `source: incidents:diagnose` en `metadata`;
-- tiene la fecha de la reparación, porque la de la resolución real se desconoce. El `updated_at` de la incidencia se guarda en `metadata` como pista.
-
-**Regla para las reaperturas:** solo se reconstruye una incidencia resuelta que **nunca** ha tenido un registro de resolución. Si ya se resolvió antes, se reabrió y vuelve a constar como resuelta sin registro, va siempre a revisión manual como estado distinto del último registro.
-
-### 2. Estado distinto del último registro (#17)
+#### I2: estado distinto del último registro (#17)
 
 ```sql
-SELECT i.id, i.status, l.new_value
-FROM incidents i
-JOIN incident_logs l ON l.id = (
-    SELECT id FROM incident_logs
-    WHERE incident_id = i.id
-    ORDER BY created_at DESC, id DESC
-    LIMIT 1
+WITH ranked AS (
+    SELECT incident_id,
+           new_value,
+           ROW_NUMBER() OVER (
+               PARTITION BY incident_id
+               ORDER BY created_at DESC, id DESC
+           ) AS rn
+    FROM incident_logs
+    WHERE new_value IS NOT NULL
 )
-WHERE NOT (l.new_value <=> i.status);
+SELECT i.id, i.status AS estado_actual, r.new_value AS ultimo_log
+FROM incidents i
+JOIN ranked r ON r.incident_id = i.id AND r.rn = 1
+WHERE i.status <> r.new_value
+  AND (
+      i.status <> 'resolved'
+      OR EXISTS (
+          SELECT 1
+          FROM incident_logs l
+          WHERE l.incident_id = i.id AND l.new_value = 'resolved'
+      )
+  )
+ORDER BY i.id
 ```
 
-**Por qué la encuentra:** el estado y su registro se escriben en la misma transacción, así que el último `new_value` debe coincidir siempre con el estado actual. `<=>` compara también los valores nulos.
+`ROW_NUMBER()` numera los registros de cada incidencia del más reciente al más antiguo, y la consulta compara el primero con el estado actual. El estado y su registro se escriben en la misma transacción, así que si difieren, uno de los dos se modificó por otra vía.
 
-Esta consulta devuelve además la #16. El servicio excluye los casos del apartado anterior para informar de cada incidencia una sola vez.
+**El desempate `id DESC` es necesario.** Dos registros pueden tener el mismo `created_at`, que solo llega al segundo. Sin el desempate, cualquiera de los dos podría salir como el último y el resultado no sería determinista.
 
-**No se corrige automáticamente:** no hay información suficiente para saber si el dato erróneo es el estado o el registro. Elegir uno podría ocultar el error real.
-
-### 3. Registro duplicado (#18)
+#### I3: resuelta sin registro de resolución (#16)
 
 ```sql
-SELECT dup.id, dup.incident_id
-FROM incident_logs dup
-WHERE EXISTS (
-    SELECT 1 FROM incident_logs o
-    WHERE o.incident_id = dup.incident_id
-      AND o.id < dup.id
-      AND o.created_at = dup.created_at
-      AND CAST(o.action AS BINARY) = CAST(dup.action AS BINARY)
-      AND CAST(o.old_value AS BINARY) <=> CAST(dup.old_value AS BINARY)
-      AND CAST(o.new_value AS BINARY) <=> CAST(dup.new_value AS BINARY)
-      AND CAST(o.user_name AS BINARY) = CAST(dup.user_name AS BINARY)
-      AND o.metadata <=> dup.metadata
-);
+SELECT i.id, i.title
+FROM incidents i
+LEFT JOIN incident_logs l
+       ON l.incident_id = i.id
+      AND l.new_value = 'resolved'
+WHERE i.status = 'resolved'
+  AND l.id IS NULL
+  AND EXISTS (SELECT 1 FROM incident_logs x WHERE x.incident_id = i.id)
+ORDER BY i.id
 ```
 
-**Por qué la encuentra:** busca registros con otro anterior idéntico en todos los campos y devuelve solo los sobrantes. La comparación binaria evita que «Ana» y «ana» cuenten como la misma persona.
+El `LEFT JOIN` busca solo registros de resolución y `l.id IS NULL` se queda con las incidencias que no tienen ninguno. Toda resolución normal escribe ese registro, así que si falta, el estado se cambió por otra vía.
 
-**Qué se hace:** se elimina la copia y se imprime cada fila borrada con su incidencia, identificador, acción y fecha.
+**La condición sobre `new_value` debe estar en el `ON`, no en el `WHERE`.** En el `WHERE` descartaría las filas con `NULL` que genera el `LEFT JOIN`. La consulta equivaldría a un `INNER JOIN` y no devolvería nada, sin dar ningún error.
 
-### Sin historial
+#### I4: registros duplicados (#18)
 
-Una incidencia sin ningún registro también es una anomalía, porque la creación siempre escribe uno. El comando la detecta y la deja para revisión manual. Los datos de ejemplo no incluyen ninguna.
+```sql
+SELECT incident_id, action, old_value, new_value, user_name, created_at,
+       COUNT(*)          AS veces,
+       MIN(id)           AS conservar,
+       JSON_ARRAYAGG(id) AS todos_los_ids
+FROM incident_logs
+GROUP BY incident_id, action, old_value, new_value, user_name, metadata, created_at,
+         CAST(action AS BINARY), CAST(old_value AS BINARY),
+         CAST(new_value AS BINARY), CAST(user_name AS BINARY)
+HAVING COUNT(*) > 1
+ORDER BY conservar
+```
+
+Agrupa los registros por todos sus campos salvo el `id`, y un grupo con más de una fila contiene copias. `conservar` es el registro original, el de menor `id`, y los demás sobran.
+
+**Dos precauciones, porque el resultado se usa para borrar.** Los `CAST(... AS BINARY)` evitan que «Ana» y «ana» cuenten como la misma persona, ya que la columna no distingue mayúsculas ni tildes. Se usa `JSON_ARRAYAGG` porque `GROUP_CONCAT` corta la lista a los 1024 bytes y podría dejar un `id` a medias.
+
+### Política de corrección
+
+| Incoherencia | Estrategia | Motivo |
+| --- | --- | --- |
+| I1: sin registros | Revisión manual | No queda ningún rastro a partir del cual reconstruir lo ocurrido |
+| I2: estado distinto del último registro | Revisión manual | No se sabe cuál de los dos datos es el erróneo |
+| I3: resuelta sin registro, y su último estado permite pasar a `resolved` | Crear el registro que falta | Solo falta un paso y se sabe cuál es |
+| I3: resuelta sin registro, y su último estado no lo permite | Revisión manual | Falta más de un paso y habría que inventarlos |
+| I4: registro duplicado | Eliminar la copia | Es idéntica a la que se conserva, así que no se pierde información |
+
+El registro que se crea para I3 lleva `reconstructed: true` y `source: incidents:diagnose` en `metadata`. Su fecha es la de la reparación, porque la de la resolución real se desconoce. El `updated_at` de la incidencia se guarda en `metadata` como pista.
+
+Si una incidencia se resolvió, se reabrió y vuelve a constar como resuelta sin un segundo registro, no incumple I3 sino I2, y va a revisión manual.
+
+### Lo que no se corrige
+
+Cuando el estado no coincide con el último registro, el comando avisa y no cambia nada. Corregirlo en cualquiera de los dos sentidos supondría decidir cuál de los dos datos miente, y nada en los datos respalda esa elección. Además, una corrección equivocada ocultaría el error real.
+
+### La excepción a la inmutabilidad
+
+Las tres estrategias que plantea el enunciado —crear logs, ajustar estados o marcar para revisión— no cubren el caso del log duplicado, que se resuelve eliminando la fila redundante. Es la única excepción deliberada a la inmutabilidad de la tabla de trazabilidad, y se aplica solo cuando las filas son idénticas en incidencia, acción, valores, usuario, metadatos y fecha. El comando imprime cada fila eliminada individualmente, para que la eliminación quede registrada en la salida.
+
+### SQL para detectar, modelos para corregir
+
+Las detecciones son SQL directo, para que lo documentado aquí sea lo que se ejecuta; las correcciones pasan por los modelos de Eloquent, para que tengan las mismas protecciones que el resto de la aplicación.
 
 ## Decisiones técnicas
 

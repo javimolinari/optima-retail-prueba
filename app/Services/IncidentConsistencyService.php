@@ -7,24 +7,32 @@ namespace App\Services;
 use App\Enums\IncidentStatus;
 use App\Models\Incident;
 use App\Models\IncidentLog;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Compares each incident with its audit trail and repairs only what can be
- * repaired without guessing. Everything else is flagged for manual review.
+ * Checks four invariants between each incident and its audit trail:
+ *
+ * - I1: every incident has at least one log.
+ * - I2: the status of an incident equals the new_value of its most recent
+ *   status-changing log.
+ * - I3: a resolved incident has a log recording its resolution.
+ * - I4: no two logs of the same incident are identical.
+ *
+ * Each detection is one raw SQL query that looks for the negation of one
+ * invariant. The README shows these same queries, so keep both in step. Repairs
+ * go through the models, and only happen when nothing has to be guessed.
  *
  * @phpstan-type Finding array{type: string, resolution: string, incident_id: int, log: ?IncidentLog, detail: string}
  */
 class IncidentConsistencyService
 {
-    public const string DUPLICATED_LOG = 'duplicated_log';
+    public const string I1_NO_LOGS = 'no_logs';
 
-    public const string MISSING_RESOLUTION = 'missing_resolution';
+    public const string I2_STATUS_MISMATCH = 'status_mismatch';
 
-    public const string STATUS_MISMATCH = 'status_mismatch';
+    public const string I3_MISSING_RESOLUTION = 'missing_resolution';
 
-    public const string NO_LOGS = 'no_logs';
+    public const string I4_DUPLICATED_LOG = 'duplicated_log';
 
     public const string DELETE_DUPLICATE = 'delete_duplicate';
 
@@ -33,59 +41,106 @@ class IncidentConsistencyService
     public const string MANUAL_REVIEW = 'manual_review';
 
     /**
+     * Not I1: incidents for which the LEFT JOIN finds no log at all.
+     */
+    private const string I1_NO_LOGS_SQL = <<<'SQL'
+        SELECT i.id, i.title
+        FROM incidents i
+        LEFT JOIN incident_logs l ON l.incident_id = i.id
+        WHERE l.id IS NULL
+        ORDER BY i.id
+        SQL;
+
+    /**
+     * Not I2: the status differs from the latest log that carries one.
+     *
+     * The "id DESC" tiebreaker is required. Two logs can share a created_at to
+     * the second, and without it either could be ranked first.
+     *
+     * The last condition leaves out what I3 already reports: a resolved
+     * incident with no resolution log also differs from its latest log.
+     */
+    private const string I2_STATUS_MISMATCH_SQL = <<<'SQL'
+        WITH ranked AS (
+            SELECT incident_id,
+                   new_value,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY incident_id
+                       ORDER BY created_at DESC, id DESC
+                   ) AS rn
+            FROM incident_logs
+            WHERE new_value IS NOT NULL
+        )
+        SELECT i.id, i.status AS estado_actual, r.new_value AS ultimo_log
+        FROM incidents i
+        JOIN ranked r ON r.incident_id = i.id AND r.rn = 1
+        WHERE i.status <> r.new_value
+          AND (
+              i.status <> 'resolved'
+              OR EXISTS (
+                  SELECT 1
+                  FROM incident_logs l
+                  WHERE l.incident_id = i.id AND l.new_value = 'resolved'
+              )
+          )
+        ORDER BY i.id
+        SQL;
+
+    /**
+     * Not I3: resolved incidents for which the LEFT JOIN finds no resolution.
+     *
+     * The new_value condition must stay in the ON clause. In the WHERE it would
+     * discard the NULL rows produced by the LEFT JOIN, which would become an
+     * INNER JOIN and always return nothing.
+     *
+     * The EXISTS leaves out what I1 already reports: incidents with no logs.
+     */
+    private const string I3_MISSING_RESOLUTION_SQL = <<<'SQL'
+        SELECT i.id, i.title
+        FROM incidents i
+        LEFT JOIN incident_logs l
+               ON l.incident_id = i.id
+              AND l.new_value = 'resolved'
+        WHERE i.status = 'resolved'
+          AND l.id IS NULL
+          AND EXISTS (SELECT 1 FROM incident_logs x WHERE x.incident_id = i.id)
+        ORDER BY i.id
+        SQL;
+
+    /**
+     * Not I4: groups of logs that are identical in every field.
+     *
+     * The text columns use a case and accent insensitive collation, so they are
+     * also grouped as binary: "Ana" and "ana" must not count as the same person
+     * when deleting. JSON_ARRAYAGG is used because GROUP_CONCAT cuts its result
+     * at 1024 bytes, which could turn one id into a different one.
+     */
+    private const string I4_DUPLICATED_LOG_SQL = <<<'SQL'
+        SELECT incident_id, action, old_value, new_value, user_name, created_at,
+               COUNT(*)          AS veces,
+               MIN(id)           AS conservar,
+               JSON_ARRAYAGG(id) AS todos_los_ids
+        FROM incident_logs
+        GROUP BY incident_id, action, old_value, new_value, user_name, metadata, created_at,
+                 CAST(action AS BINARY), CAST(old_value AS BINARY),
+                 CAST(new_value AS BINARY), CAST(user_name AS BINARY)
+        HAVING COUNT(*) > 1
+        ORDER BY conservar
+        SQL;
+
+    /**
      * Read-only: never writes anything.
      *
      * @return array<int, Finding>
      */
     public function findings(): array
     {
-        $findings = [];
-
-        foreach ($this->duplicatedLogs()->orderBy('id')->get() as $log) {
-            $findings[] = [
-                'type' => self::DUPLICATED_LOG,
-                'resolution' => self::DELETE_DUPLICATE,
-                'incident_id' => $log->incident_id,
-                'log' => $log,
-                'detail' => "El registro #{$log->id} repite otro anterior idéntico",
-            ];
-        }
-
-        foreach ($this->missingResolutions()->orderBy('id')->get() as $incident) {
-            $lastStatus = $this->lastLoggedStatus($incident);
-            $canReconstruct = $lastStatus?->canTransitionTo(IncidentStatus::Resolved) ?? false;
-
-            $findings[] = [
-                'type' => self::MISSING_RESOLUTION,
-                'resolution' => $canReconstruct ? self::RECONSTRUCT_LOG : self::MANUAL_REVIEW,
-                'incident_id' => $incident->id,
-                'log' => null,
-                'detail' => 'Resuelta; último estado registrado: '.($lastStatus?->value ?? 'desconocido'),
-            ];
-        }
-
-        foreach ($this->statusMismatches()->orderBy('id')->get() as $incident) {
-            $findings[] = [
-                'type' => self::STATUS_MISMATCH,
-                'resolution' => self::MANUAL_REVIEW,
-                'incident_id' => $incident->id,
-                'log' => null,
-                'detail' => "Estado actual: {$incident->getRawOriginal('status')}; último registro: "
-                    .($incident->getAttribute('last_logged_status') ?? 'sin valor'),
-            ];
-        }
-
-        foreach (Incident::query()->whereDoesntHave('logs')->orderBy('id')->get() as $incident) {
-            $findings[] = [
-                'type' => self::NO_LOGS,
-                'resolution' => self::MANUAL_REVIEW,
-                'incident_id' => $incident->id,
-                'log' => null,
-                'detail' => 'No tiene ningún registro, ni siquiera el de creación',
-            ];
-        }
-
-        return $findings;
+        return [
+            ...$this->violationsOfI4(),
+            ...$this->violationsOfI3(),
+            ...$this->violationsOfI2(),
+            ...$this->violationsOfI1(),
+        ];
     }
 
     /**
@@ -113,66 +168,91 @@ class IncidentConsistencyService
     }
 
     /**
-     * Logs that repeat an earlier one in every field. The text columns use a
-     * case and accent insensitive collation, so they are compared as binary:
-     * "Ana" and "ana" must not count as the same person when deleting.
-     *
-     * @return Builder<IncidentLog>
+     * @return array<int, Finding>
      */
-    private function duplicatedLogs(): Builder
+    private function violationsOfI1(): array
     {
-        return IncidentLog::query()->whereRaw(<<<'SQL'
-            EXISTS (
-                SELECT 1
-                FROM incident_logs AS original
-                WHERE original.incident_id = incident_logs.incident_id
-                  AND original.id < incident_logs.id
-                  AND original.created_at = incident_logs.created_at
-                  AND CAST(original.action AS BINARY) = CAST(incident_logs.action AS BINARY)
-                  AND CAST(original.old_value AS BINARY) <=> CAST(incident_logs.old_value AS BINARY)
-                  AND CAST(original.new_value AS BINARY) <=> CAST(incident_logs.new_value AS BINARY)
-                  AND CAST(original.user_name AS BINARY) = CAST(incident_logs.user_name AS BINARY)
-                  AND original.metadata <=> incident_logs.metadata
-            )
-            SQL);
+        return array_map(fn (object $row): array => [
+            'type' => self::I1_NO_LOGS,
+            'resolution' => self::MANUAL_REVIEW,
+            'incident_id' => $row->id,
+            'log' => null,
+            'detail' => 'No tiene ningún registro, ni siquiera el de creación',
+        ], DB::select(self::I1_NO_LOGS_SQL));
     }
 
     /**
-     * Resolved incidents that have a trail but never logged any resolution.
-     * One that was resolved, reopened and resolved again without a log is not
-     * included: it falls through to statusMismatches().
-     *
-     * @return Builder<Incident>
+     * @return array<int, Finding>
      */
-    private function missingResolutions(): Builder
+    private function violationsOfI2(): array
     {
-        return Incident::query()
-            ->where('status', IncidentStatus::Resolved)
-            ->whereHas('logs')
-            ->whereDoesntHave('logs', fn (Builder $logs): Builder => $logs->where('new_value', IncidentStatus::Resolved));
+        return array_map(fn (object $row): array => [
+            'type' => self::I2_STATUS_MISMATCH,
+            'resolution' => self::MANUAL_REVIEW,
+            'incident_id' => $row->id,
+            'log' => null,
+            'detail' => "Estado actual: {$row->estado_actual}; último registro: {$row->ultimo_log}",
+        ], DB::select(self::I2_STATUS_MISMATCH_SQL));
     }
 
     /**
-     * Incidents whose status differs from their most recent log, leaving out
-     * the ones already reported as missing resolutions.
-     *
-     * @return Builder<Incident>
+     * @return array<int, Finding>
      */
-    private function statusMismatches(): Builder
+    private function violationsOfI3(): array
     {
-        $lastLoggedStatus = IncidentLog::query()
-            ->select('new_value')
-            ->whereColumn('incident_id', 'incidents.id')
-            ->latest()
-            ->latest('id')
-            ->limit(1);
+        $ids = array_column(DB::select(self::I3_MISSING_RESOLUTION_SQL), 'id');
+        $findings = [];
 
-        return Incident::query()
-            ->select('incidents.*')
-            ->selectSub($lastLoggedStatus, 'last_logged_status')
-            ->whereHas('logs')
-            ->whereNotIn('id', $this->missingResolutions()->select('id'))
-            ->havingRaw('NOT (last_logged_status <=> status)');
+        foreach (Incident::query()->whereKey($ids)->orderBy('id')->get() as $incident) {
+            $lastStatus = $this->lastLoggedStatus($incident);
+            $canReconstruct = $lastStatus?->canTransitionTo(IncidentStatus::Resolved) ?? false;
+
+            $findings[] = [
+                'type' => self::I3_MISSING_RESOLUTION,
+                'resolution' => $canReconstruct ? self::RECONSTRUCT_LOG : self::MANUAL_REVIEW,
+                'incident_id' => $incident->id,
+                'log' => null,
+                'detail' => 'Resuelta; último estado registrado: '.($lastStatus?->value ?? 'desconocido'),
+            ];
+        }
+
+        return $findings;
+    }
+
+    /**
+     * One finding per redundant row: the oldest of each group is kept.
+     *
+     * @return array<int, Finding>
+     */
+    private function violationsOfI4(): array
+    {
+        $findings = [];
+
+        foreach (IncidentLog::query()->whereKey($this->redundantLogIds())->orderBy('id')->get() as $log) {
+            $findings[] = [
+                'type' => self::I4_DUPLICATED_LOG,
+                'resolution' => self::DELETE_DUPLICATE,
+                'incident_id' => $log->incident_id,
+                'log' => $log,
+                'detail' => "El registro #{$log->id} repite otro anterior idéntico",
+            ];
+        }
+
+        return $findings;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function redundantLogIds(): array
+    {
+        $ids = [];
+
+        foreach (DB::select(self::I4_DUPLICATED_LOG_SQL) as $group) {
+            array_push($ids, ...array_diff(json_decode($group->todos_los_ids), [$group->conservar]));
+        }
+
+        return $ids;
     }
 
     private function lastLoggedStatus(Incident $incident): ?IncidentStatus
@@ -184,7 +264,7 @@ class IncidentConsistencyService
 
     private function deleteDuplicate(IncidentLog $log): bool
     {
-        if (! $this->duplicatedLogs()->whereKey($log->id)->exists()) {
+        if (! in_array($log->id, $this->redundantLogIds(), true)) {
             return false;
         }
 
@@ -194,8 +274,9 @@ class IncidentConsistencyService
     private function reconstructResolution(Incident $incident): bool
     {
         $lastStatus = $this->lastLoggedStatus($incident);
+        $missingResolutionIds = array_column(DB::select(self::I3_MISSING_RESOLUTION_SQL), 'id');
 
-        if (! $this->missingResolutions()->whereKey($incident->id)->exists()
+        if (! in_array($incident->id, $missingResolutionIds, true)
             || ! $lastStatus?->canTransitionTo(IncidentStatus::Resolved)) {
             return false;
         }
