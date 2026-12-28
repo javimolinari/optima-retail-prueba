@@ -267,7 +267,7 @@ Las tres estrategias que plantea el enunciado —crear logs, ajustar estados o m
 
 Queda deliberadamente fuera: registro de usuarios, recuperación y cambio de contraseña, verificación por correo, edición de perfil, roles y permisos. Los usuarios se cargan desde el seeder y sus credenciales figuran en «Usuarios de prueba».
 
-`requester_name` sigue siendo un campo libre: el solicitante es quien reporta la incidencia y no tiene por qué ser el usuario que la gestiona.
+`requester_name` sigue siendo un campo libre: el solicitante es quien reporta la incidencia y no tiene por qué ser el usuario que la gestiona. En cambio, `assigned_to` solo admite el nombre de un usuario existente o quedar sin asignar.
 
 Hay una excepción: los registros que reconstruye `incidents:diagnose` se firman como «Diagnóstico automático», porque el comando se ejecuta en la consola, sin sesión.
 

@@ -47,8 +47,12 @@
                     </div>
                     <div class="col-lg-4">
                         <label class="form-label" for="assigned_to">Asignada a <span class="text-secondary">(opcional)</span></label>
-                        <input id="assigned_to" name="assigned_to" maxlength="120" value="{{ old('assigned_to') }}"
-                               @class(['form-control', 'is-invalid' => $errors->has('assigned_to')])>
+                        <select id="assigned_to" name="assigned_to" @class(['form-select', 'is-invalid' => $errors->has('assigned_to')])>
+                            <option value="">Sin asignar</option>
+                            @foreach ($assignees as $name)
+                                <option value="{{ $name }}" @selected(old('assigned_to') === $name)>{{ $name }}</option>
+                            @endforeach
+                        </select>
                         @error('assigned_to')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                 </div>

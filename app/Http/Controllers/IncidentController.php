@@ -9,6 +9,7 @@ use App\Enums\IncidentStatus;
 use App\Http\Requests\StoreIncidentRequest;
 use App\Http\Requests\UpdateIncidentStatusRequest;
 use App\Models\Incident;
+use App\Models\User;
 use App\Services\IncidentStatusService;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
@@ -34,6 +35,7 @@ class IncidentController extends Controller
             'incidents' => $incidents,
             'statusCounts' => $incidents->countBy(fn (Incident $incident): string => $incident->status->value),
             'filters' => $listQuery,
+            'assignees' => User::query()->orderBy('name')->pluck('name'),
         ]);
     }
 

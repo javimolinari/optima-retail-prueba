@@ -42,6 +42,29 @@ h2 { font-size: 1.125rem; }
     box-shadow: 0 0 0 2px #fff;
 }
 
+/*
+ * Draw the option list inside the page, as wide as its field. The browser's own
+ * popup ignores the page width. Browsers without support keep their native one.
+ */
+@supports (appearance: base-select) {
+    .form-select, .form-select::picker(select) { appearance: base-select; }
+    .form-select { display: flex; align-items: center; }
+    .form-select::picker-icon { display: none; }
+    .form-select::picker(select) {
+        box-sizing: border-box;
+        width: anchor-size(width);
+        margin-block: .25rem;
+        padding: .25rem;
+        background: #fff;
+        border: 1px solid var(--outline);
+        border-radius: .5rem;
+        box-shadow: 0 4px 12px rgb(28 39 51 / 25%);
+    }
+    .form-select option { min-height: 44px; padding: .5rem .75rem; border-radius: .25rem; white-space: normal; }
+    .form-select option:is(:hover, :focus-visible) { background: #eaf1fc; outline: 0; }
+    .form-select option:checked { background: var(--header); font-weight: 600; }
+}
+
 /* Every group of related content: a white, outlined box. */
 .surface {
     background: #fff;
