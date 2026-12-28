@@ -281,4 +281,4 @@ Estas tres tienen una solución clara que no se ha implementado a propósito:
 
 ## Uso de IA
 
-El proceso está documentado en [ai-process/README.md](ai-process/README.md) y las comprobaciones realizadas, en [ai-process/verification.md](ai-process/verification.md).
+El proceso está documentado en [ai-process/README.md](ai-process/README.md) y las comprobaciones realizadas, en [ai-process/05-VERIFICATION.md](ai-process/05-VERIFICATION.md).

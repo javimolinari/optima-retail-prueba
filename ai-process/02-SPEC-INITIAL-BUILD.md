@@ -1,3 +1,24 @@
+# 02 · Initial build specification
+
+> **What this file is.** The first brief given to the AI, kept word for word, followed by
+> the amendments made when its plan was approved. It covers stages (a) to (e).
+> The work continues in [03-SPEC-VERIFICATION-AND-CHANGES.md](03-SPEC-VERIFICATION-AND-CHANGES.md).
+>
+> **Parts of the brief that no longer describe the application:**
+>
+> | Section below | What replaced it (part of file 03) |
+> | --- | --- |
+> | Actor identity: "There is no authentication" | Session login; the actor is the signed-in user (part 4) |
+> | Files to create: "Create nothing else" | Lifted for a base form request, error pages, login and a stylesheet (parts 2 and 4) |
+> | Test: three cases, nothing more | Two authentication tests were added (part 4) |
+> | Views: cards below the `md` breakpoint | Cards below `lg`, 992px, so that tablets get them too (part 4) |
+> | Resolution policy: never correct a status mismatch | A missing last log is reconstructed when the step is legal (part 6) |
+> | JavaScript: confirm only before resolving or blocking | Every status change is confirmed, in a modal (parts 5 and 7) |
+
+---
+
+## Original brief
+
 # Project: "Panel operativo de incidencias" — Laravel technical test
 
 ## Environment (already set up — do not scaffold anything)
@@ -234,3 +255,18 @@ Leave clearly marked placeholders where I need to fill in my own review notes.
    (d) seeder, diagnosis service and command; (e) test and documentation.
 3. After each stage, run `php artisan migrate:fresh --seed` and report whether it succeeds.
 4. Flag anything in these instructions you think is wrong before implementing it.
+
+---
+
+## Amendments made when the plan was approved
+
+The plan was approved together with the six problems the AI had raised about the brief.
+They are listed in [README.md](README.md). In addition:
+
+- `phpunit.xml` and `composer.json` join the "also modify" list. The tests run on MySQL, in
+  a database called `incidencias_testing`, which the README must document.
+- Laravel Boost is not installed, although the skeleton's `CLAUDE.md` asks for it.
+- The application name is not hardcoded: `APP_NAME` is set in `.env.example` and the layout
+  reads it with `config('app.name')`. The local `.env` stays untouched.
+- The README states the reopening rule. As approved then: a resolved incident is only
+  reconstructed when it never had a resolution log. Part 6 of file 03 replaced this rule.

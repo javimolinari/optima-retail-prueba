@@ -82,7 +82,7 @@ El índice `(status, priority)` no sirve para filtrar solo por prioridad, porque
 | SQL | No hay `DB::raw()`. Las tres consultas SQL literales, en `IncidentConsistencyService`, son constantes sin datos del usuario. |
 | `.env` | Ignorado por git y ausente de todo el historial. `.env.example` tiene vacías la clave de la aplicación y la contraseña de la base de datos. |
 | Claves foráneas | Presentes en el esquema creado, con `ON DELETE CASCADE`. MySQL rechaza un registro sin incidencia. |
-| Secretos y rutas locales | Ninguno en los archivos actuales. `ai-process/SPEC.md` contenía una ruta local, ya sustituida, que sigue en el historial de git. |
+| Secretos y rutas locales | Ninguno en los archivos actuales. `02-SPEC-INITIAL-BUILD.md` contenía una ruta local, ya sustituida, que sigue en el historial de git. |
 | Dependencias | `composer audit` no encuentra avisos de seguridad. |
 
 ## Limitaciones conocidas
