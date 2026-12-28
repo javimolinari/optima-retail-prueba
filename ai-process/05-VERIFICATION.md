@@ -210,6 +210,7 @@ Se clonó `main` en una carpeta vacía y se siguió el README, con `incidencias_
 | --- | --- |
 | Instalación, migraciones y datos de ejemplo | Sin errores |
 | `php artisan test` | 5 tests y 17 comprobaciones correctos |
+| Migrar y pasar los tests sin que existan sus bases de datos (repetido en el proyecto, con nombres temporales) | Laravel las crea sin preguntar y las tablas usan `utf8mb4_unicode_ci` |
 | Inicio de sesión | Entran los tres usuarios de prueba |
 | Listado, prioridad crítica y búsqueda de `50%` | 18, 3 y 1 incidencias |
 | Diagnóstico simulado, real y simulado de nuevo | Tres hallazgos; después solo queda la #17 |

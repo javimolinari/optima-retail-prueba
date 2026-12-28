@@ -20,14 +20,7 @@ No hace falta Node ni ningún paso de compilación. Bootstrap se carga desde un 
    cd optima-retail-prueba
    ```
 
-2. Crea las dos bases de datos. La segunda solo la usan los tests, que la vacían en cada ejecución:
-
-   ```sql
-   CREATE DATABASE incidencias CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   CREATE DATABASE incidencias_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   ```
-
-3. Instala las dependencias y crea la configuración:
+2. Instala las dependencias y crea la configuración:
 
    ```sh
    composer install
@@ -35,21 +28,30 @@ No hace falta Node ni ningún paso de compilación. Bootstrap se carga desde un 
    php artisan key:generate
    ```
 
-4. Ajusta `DB_HOST`, `DB_PORT`, `DB_USERNAME` y `DB_PASSWORD` en `.env`. El usuario debe tener permisos sobre ambas bases de datos.
+3. Con MySQL en marcha, ajusta `DB_HOST`, `DB_PORT`, `DB_USERNAME` y `DB_PASSWORD` en `.env`. El usuario debe tener permiso para crear bases de datos.
 
-5. Crea las tablas y carga los datos de ejemplo:
+4. Crea la base de datos, las tablas y los datos de ejemplo:
 
    ```sh
    php artisan migrate:fresh --seed
    ```
 
-   `migrate:fresh` borra todas las tablas de `incidencias` antes de crearlas.
+   Si la base de datos `incidencias` no existe, Laravel la crea. Si ya existe, este comando **borra todas sus tablas** antes de volver a crearlas.
 
-6. Arranca la aplicación, abre <http://localhost:8000> e inicia sesión con uno de los usuarios de prueba:
+5. Arranca la aplicación, abre <http://localhost:8000> e inicia sesión con uno de los usuarios de prueba:
 
    ```sh
    php artisan serve
    ```
+
+### Si el usuario de MySQL no puede crear bases de datos
+
+Créalas antes del paso 4 con una cuenta que sí tenga permiso. La segunda solo la usan los tests:
+
+```sql
+CREATE DATABASE incidencias CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE incidencias_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
 
 ## Usuarios de prueba
 
@@ -69,7 +71,7 @@ Son credenciales públicas, solo para uso local. No ejecutes el seeder en un ent
 php artisan test
 ```
 
-Usan MySQL y la base de datos `incidencias_testing` (definida en `phpunit.xml`), con las mismas credenciales de `.env`. No tocan los datos de `incidencias`.
+Usan MySQL y la base de datos `incidencias_testing` (definida en `phpunit.xml`), con las mismas credenciales de `.env`. Si no existe, se crea en la primera ejecución, y se vacía en cada una. No tocan los datos de `incidencias`.
 
 ## Cómo probarlo
 
