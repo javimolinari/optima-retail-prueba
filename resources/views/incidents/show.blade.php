@@ -53,8 +53,8 @@
             </section>
         </div>
 
-        {{-- Left sidebar on wide screens. On narrow ones it follows the incident details. --}}
-        <div class="col-lg-4 order-lg-first">
+        {{-- Right sidebar on wide screens. On narrow ones it follows the incident details. --}}
+        <div class="col-lg-4">
             <section class="surface p-4 h-100">
                 <h2 class="mb-3"><i class="bi bi-clock-history me-2" aria-hidden="true"></i>Historial de cambios</h2>
                 <ol class="timeline">
