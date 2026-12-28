@@ -27,7 +27,7 @@ Realizada por la IA el 28/12/2026, al terminar la etapa (e), con PHP 8.4.29, Lar
 | 3 | Título vacío, título de 161 caracteres, prioridad `urgent` y sin solicitante | Errores en español en cada campo y nada guardado. Un título de 160 caracteres con tilde se acepta. Las listas causaban el defecto descrito arriba. |
 | 4 | `<script>alert(1)</script>` en título, descripción, solicitante, asignado, autor, comentario y búsqueda | El código fuente contiene `&lt;script&gt;` en todos los casos y ninguna etiqueta sin escapar. |
 | 5 | Buscar `50%`, `%`, `_` y `\` | `50%` y `%` devuelven solo la incidencia que contiene ese símbolo. `_` devuelve solo textos con guion bajo. `\` no devuelve nada. |
-| 6 | Enviar los tres formularios sin token CSRF | 419 en los tres. Mismo número de filas antes y después. |
+| 6 | Enviar los tres formularios sin token CSRF | 419 en los tres. Mismo número de filas antes y después. Ver el detalle abajo. |
 | 7 | `DELETE` directo de una incidencia con 4 registros y 2 comentarios | Quedan 0 registros y 0 comentarios. |
 | 8 | Dos `--dry-run` seguidos | Salida idéntica byte a byte. Mismo número de filas (18, 45 y 10) y mismo `CHECKSUM TABLE`. |
 | 9 | Diagnóstico real y después `--dry-run` | Se elimina el registro #45 y se reconstruye el de la #16. Solo queda la #17, para revisión manual. |
@@ -42,6 +42,10 @@ Un tercer proceso retuvo el bloqueo de la fila mientras llegaban ambas peticione
 
 - **Mismo destino** (`in_review → resolved`, dos veces): se aplica uno y el otro recibe «No se puede cambiar el estado de «Resuelta» a «Resuelta»».
 - **Destinos distintos** (`blocked` y `resolved`): **se aplicaron los dos**, en orden y con dos registros: `in_review → blocked → resolved`. Es una secuencia permitida y el historial es coherente. Sin embargo, la segunda persona actuó viendo un estado que ya no era el actual y no recibe ningún aviso. Evitarlo exigiría enviar en el formulario el estado que esa persona veía.
+
+### Detalle de la comprobación 6
+
+Laravel 13 acepta una petición sin token válido si el navegador la marca como del mismo origen (`Sec-Fetch-Site: same-origin`). Por eso, manipular el token desde la propia página no produce un 419. Con `cross-site`, `same-site`, `none` o sin esa cabecera, la respuesta es 419 y no se guarda nada.
 
 ### Otras pruebas
 
@@ -92,4 +96,6 @@ El bloqueo optimista y la paginación se explican en el [README principal](../RE
 ## Cambios posteriores a la primera verificación
 
 - La corrección del error 500 se unificó en `IncidentFormRequest` y se repitió la prueba en los tres formularios.
+- Las reglas de validación usan `Rule::enum()` para comprobar que el valor existe y `Rule::in()`, a partir de las transiciones permitidas, para comprobar el cambio de estado. Se repitieron los casos inválidos.
+- Se activó `Model::preventLazyLoading()` fuera de producción. Se comprobó que lanza una excepción ante una carga diferida y se recorrió la aplicación en Chrome con clics automatizados: 60 cargas de página, incluidas las 18 fichas, todos los formularios y sus errores. No apareció ninguna carga diferida.
 - Se añadieron páginas 404 y 419 en español. Se comprobaron con `APP_DEBUG` activado y desactivado.

@@ -17,7 +17,7 @@ class StoreIncidentRequest extends IncidentFormRequest
         return [
             'title' => ['bail', 'required', 'string', 'max:160'],
             'description' => ['bail', 'nullable', 'string', 'max:5000'],
-            'priority' => ['bail', 'required', 'string', Rule::in(array_column(IncidentPriority::cases(), 'value'))],
+            'priority' => ['bail', 'required', 'string', Rule::enum(IncidentPriority::class)],
             'requester_name' => ['bail', 'required', 'string', 'max:120'],
             'assigned_to' => ['bail', 'nullable', 'string', 'max:120'],
             'actor_name' => ['bail', 'required', 'string', 'max:120'],
@@ -33,7 +33,7 @@ class StoreIncidentRequest extends IncidentFormRequest
             'required' => 'El campo «:attribute» es obligatorio.',
             'string' => 'El campo «:attribute» debe ser un texto.',
             'max' => 'El campo «:attribute» no puede superar los :max caracteres.',
-            'priority.in' => 'La prioridad seleccionada no es válida.',
+            'priority.enum' => 'La prioridad seleccionada no es válida.',
         ];
     }
 
