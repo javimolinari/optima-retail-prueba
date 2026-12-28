@@ -127,48 +127,59 @@
         </section>
     @endif
 
-    @if ($incidents->isEmpty())
-        <div class="surface text-center p-5">
-            <i class="bi bi-inbox fs-1 text-secondary" aria-hidden="true"></i>
-            <h2>No hay incidencias que coincidan con la búsqueda</h2>
-            <p class="text-secondary">Prueba con otro texto o quita algún filtro.</p>
-            <a class="btn btn-primary" href="{{ route('incidents.index') }}">Ver todas las incidencias</a>
-        </div>
-    @else
-        <table class="table table-hover align-middle surface overflow-hidden incident-table">
-            <thead>
-                <tr>
-                    <th scope="col">Incidencia</th>
-                    <th scope="col">Estado</th>
-                    <th scope="col">Prioridad</th>
-                    <th scope="col">Solicitante</th>
-                    <th scope="col">Asignada a</th>
-                    <th scope="col">Comentarios</th>
-                    <th scope="col">Creada</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($incidents as $incident)
-                    <tr data-status="{{ $incident->status->value }}">
-                        <td class="incident-title text-break">
-                            <span class="text-secondary text-nowrap">#{{ $incident->id }}</span>
-                            <a class="fw-semibold touch-target" href="{{ route('incidents.show', ['incident' => $incident, ...$filters]) }}">{{ $incident->title }}</a>
-                        </td>
-                        <td data-label="Estado"><x-status-badge :status="$incident->status" /></td>
-                        <td data-label="Prioridad"><x-priority-badge :priority="$incident->priority" /></td>
-                        <td data-label="Solicitante">{{ $incident->requester_name }}</td>
-                        <td data-label="Asignada a">{{ $incident->assigned_to ?? 'Sin asignar' }}</td>
-                        <td data-label="Comentarios">{{ $incident->comments_count }}</td>
-                        <td data-label="Creada">{{ $incident->created_at->format('d/m/Y H:i') }}</td>
+    <section class="surface overflow-hidden" aria-labelledby="incident-list-title">
+        <h2 class="surface-header px-3" id="incident-list-title">Listado de incidencias</h2>
+        @if ($incidents->isEmpty())
+            <div class="text-center p-5">
+                <i class="bi bi-inbox fs-1 text-secondary" aria-hidden="true"></i>
+                <h3 class="fs-5">No hay incidencias que coincidan con la búsqueda</h3>
+                <p class="text-secondary">Prueba con otro texto o quita algún filtro.</p>
+                <a class="btn btn-primary" href="{{ route('incidents.index') }}">Ver todas las incidencias</a>
+            </div>
+        @else
+            <table class="table table-hover align-middle incident-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Incidencia</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Prioridad</th>
+                        <th scope="col">Solicitante</th>
+                        <th scope="col">Asignada a</th>
+                        <th scope="col">Comentarios</th>
+                        <th scope="col">Creada</th>
+                        <th scope="col"><span class="visually-hidden">Detalle</span></th>
                     </tr>
-                @endforeach
-            </tbody>
-        </table>
-        <div class="surface text-center p-5 mb-3 d-none" id="quick-filter-empty">
-            <i class="bi bi-inbox fs-1 text-secondary" aria-hidden="true"></i>
-            <h2>Ninguno de estos resultados tiene ese estado</h2>
-            <button class="btn btn-primary" type="button" data-quick-status="">Mostrar todos los resultados</button>
-        </div>
-        <p class="small text-secondary mt-3">Horas en {{ config('app.timezone') }}.</p>
-    @endif
+                </thead>
+                <tbody>
+                    @foreach ($incidents as $incident)
+                        <tr data-status="{{ $incident->status->value }}">
+                            <td class="incident-title text-break">
+                                <span class="incident-number text-nowrap">#{{ $incident->id }}</span>
+                                <span class="fw-semibold">{{ $incident->title }}</span>
+                            </td>
+                            <td><x-status-badge :status="$incident->status" /></td>
+                            <td><x-priority-badge :priority="$incident->priority" /></td>
+                            <td data-label="Solicitante">{{ $incident->requester_name }}</td>
+                            <td data-label="Asignada a">{{ $incident->assigned_to ?? 'Sin asignar' }}</td>
+                            <td data-label="Comentarios">{{ $incident->comments_count }}</td>
+                            <td data-label="Creada">{{ $incident->created_at->format('d/m/Y H:i') }}</td>
+                            {{-- On small screens this link covers the whole header of the card. --}}
+                            <td class="incident-open">
+                                <a class="btn btn-outline-primary" href="{{ route('incidents.show', ['incident' => $incident, ...$filters]) }}"
+                                   aria-label="Ver la incidencia #{{ $incident->id }}: {{ $incident->title }}">
+                                    <span class="d-none d-lg-inline">Ver</span><i class="bi bi-chevron-right" aria-hidden="true"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            <div class="text-center p-5 d-none" id="quick-filter-empty">
+                <i class="bi bi-inbox fs-1 text-secondary" aria-hidden="true"></i>
+                <h3 class="fs-5">Ninguno de estos resultados tiene ese estado</h3>
+                <button class="btn btn-primary" type="button" data-quick-status="">Mostrar todos los resultados</button>
+            </div>
+        @endif
+    </section>
+    <p class="small text-secondary mt-3">Horas en {{ config('app.timezone') }}.</p>
 @endsection
