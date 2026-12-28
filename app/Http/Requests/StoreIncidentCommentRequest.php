@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\Validator;
-use Illuminate\Foundation\Http\FormRequest;
-
-class StoreIncidentCommentRequest extends FormRequest
+class StoreIncidentCommentRequest extends IncidentFormRequest
 {
     /**
      * @return array<string, array<string>>
@@ -33,19 +30,5 @@ class StoreIncidentCommentRequest extends FormRequest
             'body.string' => 'El comentario debe ser un texto.',
             'body.max' => 'El comentario no puede superar los :max caracteres.',
         ];
-    }
-
-    /**
-     * Rejected input is flashed from the original request back into the form.
-     * Blade cannot print an array, so non-text values (title[]=x) are dropped.
-     */
-    protected function failedValidation(Validator $validator): void
-    {
-        request()->merge(array_map(
-            fn (mixed $value): ?string => is_string($value) ? $value : null,
-            request()->only(array_keys($this->rules())),
-        ));
-
-        parent::failedValidation($validator);
     }
 }

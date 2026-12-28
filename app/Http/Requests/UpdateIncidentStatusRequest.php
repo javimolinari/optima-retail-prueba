@@ -7,15 +7,13 @@ namespace App\Http\Requests;
 use App\Enums\IncidentStatus;
 use App\Models\Incident;
 use Closure;
-use Illuminate\Contracts\Validation\Validator;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
  * Gives the user a field-level error for a forbidden transition. The service
  * repeats the check under a row lock, which is the one that actually counts.
  */
-class UpdateIncidentStatusRequest extends FormRequest
+class UpdateIncidentStatusRequest extends IncidentFormRequest
 {
     /**
      * @return array<string, array<mixed>>
@@ -58,19 +56,5 @@ class UpdateIncidentStatusRequest extends FormRequest
         if (! $incident->status->canTransitionTo($target)) {
             $fail("Una incidencia en estado «{$incident->status->label()}» no puede pasar a «{$target->label()}».");
         }
-    }
-
-    /**
-     * Rejected input is flashed from the original request back into the form.
-     * Blade cannot print an array, so non-text values (title[]=x) are dropped.
-     */
-    protected function failedValidation(Validator $validator): void
-    {
-        request()->merge(array_map(
-            fn (mixed $value): ?string => is_string($value) ? $value : null,
-            request()->only(array_keys($this->rules())),
-        ));
-
-        parent::failedValidation($validator);
     }
 }
