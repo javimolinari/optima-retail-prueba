@@ -95,18 +95,20 @@ class InconsistentDataSeeder extends Seeder
     }
 
     /**
-     * INCONSISTENCY 2: status is `in_review` but the most recent log says
-     * `blocked`. Either could be the wrong one, so it needs manual review.
+     * INCONSISTENCY 2: status is `blocked` but the most recent log says `open`.
+     * `open -> blocked` is not a permitted transition, and it is seeded that way
+     * on purpose: the diagnosis would reconstruct a legal step, and this case
+     * has to show what is deliberately left for manual review.
      */
     private function seedStatusMismatch(): void
     {
         $incident = $this->seedIncident(
             'Transferencia entre tiendas no recibida',
             'El envío consta como entregado, pero no ha llegado a Sevilla.',
-            'high', 'Pablo Serrano', 'Lucía Ferrer', 6, self::BLOCKED,
+            'high', 'Pablo Serrano', 'Lucía Ferrer', 6, [],
         );
 
-        $this->overwriteStatus($incident, IncidentStatus::InReview);
+        $this->overwriteStatus($incident, IncidentStatus::Blocked);
     }
 
     /**

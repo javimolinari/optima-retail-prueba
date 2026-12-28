@@ -18,11 +18,12 @@ use Illuminate\Support\Facades\DB;
  * - I3: a resolved incident has a log recording its resolution.
  * - I4: no two logs of the same incident are identical.
  *
- * Each detection is one raw SQL query that looks for the negation of one
- * invariant. The README shows these same queries, so keep both in step. Repairs
- * go through the models, and only happen when nothing has to be guessed.
+ * I3 is I2 restricted to resolved incidents, so one query detects both. The
+ * detections are raw SQL, and the README shows these same queries: keep both in
+ * step. Repairs go through the models. They only add missing logs or delete
+ * exact copies, and never change the status of an incident.
  *
- * @phpstan-type Finding array{type: string, resolution: string, incident_id: int, log: ?IncidentLog, detail: string}
+ * @phpstan-type Finding array{type: string, resolution: string, incident_id: int, log: ?IncidentLog, detail: string, lag: ?int, reason: ?string}
  */
 class IncidentConsistencyService
 {
@@ -52,58 +53,42 @@ class IncidentConsistencyService
         SQL;
 
     /**
-     * Not I2: the status differs from the latest log that carries one.
+     * Not I2, and not I3 when the incident is resolved: the status differs from
+     * the latest status log. Looking only at the latest one also catches an
+     * incident resolved again after a reopening, which has an old resolution log.
+     *
+     * The filter is on the action, not on "new_value IS NOT NULL". If a future
+     * action stored something else in that column, such as a person's name, a
+     * null check would take it for a status.
      *
      * The "id DESC" tiebreaker is required. Two logs can share a created_at to
      * the second, and without it either could be ranked first.
      *
-     * The last condition leaves out what I3 already reports: a resolved
-     * incident with no resolution log also differs from its latest log.
+     * The comparison is null-safe: with "<>", a status log that lost its
+     * new_value would never be reported.
      */
-    private const string I2_STATUS_MISMATCH_SQL = <<<'SQL'
-        WITH ranked AS (
+    private const string I2_I3_STATUS_MISMATCH_SQL = <<<'SQL'
+        WITH ultimo AS (
             SELECT incident_id,
                    new_value,
+                   created_at,
                    ROW_NUMBER() OVER (
                        PARTITION BY incident_id
                        ORDER BY created_at DESC, id DESC
                    ) AS rn
             FROM incident_logs
-            WHERE new_value IS NOT NULL
+            WHERE action IN ('created', 'status_changed', 'reopened')
         )
-        SELECT i.id, i.status AS estado_actual, r.new_value AS ultimo_log
+        SELECT i.id,
+               i.title,
+               i.status     AS estado_actual,
+               i.updated_at AS incidencia_actualizada,
+               u.new_value  AS ultimo_log_estado,
+               u.created_at AS ultimo_log_fecha,
+               TIMESTAMPDIFF(SECOND, u.created_at, i.updated_at) AS desfase_segundos
         FROM incidents i
-        JOIN ranked r ON r.incident_id = i.id AND r.rn = 1
-        WHERE i.status <> r.new_value
-          AND (
-              i.status <> 'resolved'
-              OR EXISTS (
-                  SELECT 1
-                  FROM incident_logs l
-                  WHERE l.incident_id = i.id AND l.new_value = 'resolved'
-              )
-          )
-        ORDER BY i.id
-        SQL;
-
-    /**
-     * Not I3: resolved incidents for which the LEFT JOIN finds no resolution.
-     *
-     * The new_value condition must stay in the ON clause. In the WHERE it would
-     * discard the NULL rows produced by the LEFT JOIN, which would become an
-     * INNER JOIN and always return nothing.
-     *
-     * The EXISTS leaves out what I1 already reports: incidents with no logs.
-     */
-    private const string I3_MISSING_RESOLUTION_SQL = <<<'SQL'
-        SELECT i.id, i.title
-        FROM incidents i
-        LEFT JOIN incident_logs l
-               ON l.incident_id = i.id
-              AND l.new_value = 'resolved'
-        WHERE i.status = 'resolved'
-          AND l.id IS NULL
-          AND EXISTS (SELECT 1 FROM incident_logs x WHERE x.incident_id = i.id)
+        JOIN ultimo u ON u.incident_id = i.id AND u.rn = 1
+        WHERE NOT (i.status <=> u.new_value)
         ORDER BY i.id
         SQL;
 
@@ -137,8 +122,7 @@ class IncidentConsistencyService
     {
         return [
             ...$this->violationsOfI4(),
-            ...$this->violationsOfI3(),
-            ...$this->violationsOfI2(),
+            ...$this->violationsOfI2AndI3(),
             ...$this->violationsOfI1(),
         ];
     }
@@ -161,7 +145,7 @@ class IncidentConsistencyService
 
             return match ($finding['resolution']) {
                 self::DELETE_DUPLICATE => $this->deleteDuplicate($finding['log']),
-                self::RECONSTRUCT_LOG => $this->reconstructResolution($incident),
+                self::RECONSTRUCT_LOG => $this->reconstructLog($incident),
                 self::MANUAL_REVIEW => false,
             };
         });
@@ -178,45 +162,54 @@ class IncidentConsistencyService
             'incident_id' => $row->id,
             'log' => null,
             'detail' => 'No tiene ningún registro, ni siquiera el de creación',
+            'lag' => null,
+            'reason' => 'no queda ningún rastro a partir del cual reconstruir lo ocurrido.',
         ], DB::select(self::I1_NO_LOGS_SQL));
     }
 
     /**
+     * One query, reported as two different symptoms.
+     *
      * @return array<int, Finding>
      */
-    private function violationsOfI2(): array
+    private function violationsOfI2AndI3(): array
     {
-        return array_map(fn (object $row): array => [
-            'type' => self::I2_STATUS_MISMATCH,
-            'resolution' => self::MANUAL_REVIEW,
-            'incident_id' => $row->id,
-            'log' => null,
-            'detail' => "Estado actual: {$row->estado_actual}; último registro: {$row->ultimo_log}",
-        ], DB::select(self::I2_STATUS_MISMATCH_SQL));
+        return array_map(function (object $row): array {
+            $reason = $this->manualReviewReason($row);
+
+            return [
+                'type' => $row->estado_actual === IncidentStatus::Resolved->value
+                    ? self::I3_MISSING_RESOLUTION
+                    : self::I2_STATUS_MISMATCH,
+                'resolution' => $reason === null ? self::RECONSTRUCT_LOG : self::MANUAL_REVIEW,
+                'incident_id' => $row->id,
+                'log' => null,
+                'detail' => "Estado actual: {$row->estado_actual}; último registro: ".($row->ultimo_log_estado ?? 'sin valor'),
+                'lag' => $row->desfase_segundos,
+                'reason' => $reason,
+            ];
+        }, DB::select(self::I2_I3_STATUS_MISMATCH_SQL));
     }
 
     /**
-     * @return array<int, Finding>
+     * Why the missing log cannot be reconstructed, or null when it can.
+     *
+     * A status and its log are written in one transaction, so no log exists
+     * without its change. An incident modified after its latest log is therefore
+     * missing one, as long as the state machine allows that single step.
      */
-    private function violationsOfI3(): array
+    private function manualReviewReason(object $row): ?string
     {
-        $ids = array_column(DB::select(self::I3_MISSING_RESOLUTION_SQL), 'id');
-        $findings = [];
+        // tryFrom, never from: an unknown status is a finding, not a crash.
+        $last = IncidentStatus::tryFrom((string) $row->ultimo_log_estado);
+        $current = IncidentStatus::tryFrom($row->estado_actual);
 
-        foreach (Incident::query()->whereKey($ids)->orderBy('id')->get() as $incident) {
-            $lastStatus = $this->lastLoggedStatus($incident);
-            $canReconstruct = $lastStatus?->canTransitionTo(IncidentStatus::Resolved) ?? false;
-
-            $findings[] = [
-                'type' => self::I3_MISSING_RESOLUTION,
-                'resolution' => $canReconstruct ? self::RECONSTRUCT_LOG : self::MANUAL_REVIEW,
-                'incident_id' => $incident->id,
-                'log' => null,
-                'detail' => 'Resuelta; último estado registrado: '.($lastStatus?->value ?? 'desconocido'),
-            ];
-        }
-
-        return $findings;
+        return match (true) {
+            $last === null, $current === null => 'el estado o su último registro contiene un valor que no existe en la aplicación.',
+            ! $last->canTransitionTo($current) => "el paso de {$last->value} a {$current->value} no está permitido: reconstruirlo sería inventar una transición.",
+            $row->desfase_segundos === null, $row->desfase_segundos <= 0 => 'la incidencia no se modificó después de su último registro, así que nada indica que falte uno.',
+            default => null,
+        };
     }
 
     /**
@@ -235,6 +228,8 @@ class IncidentConsistencyService
                 'incident_id' => $log->incident_id,
                 'log' => $log,
                 'detail' => "El registro #{$log->id} repite otro anterior idéntico",
+                'lag' => null,
+                'reason' => null,
             ];
         }
 
@@ -255,13 +250,6 @@ class IncidentConsistencyService
         return $ids;
     }
 
-    private function lastLoggedStatus(Incident $incident): ?IncidentStatus
-    {
-        $value = $incident->logs()->latest()->latest('id')->value('new_value');
-
-        return IncidentStatus::tryFrom((string) $value);
-    }
-
     private function deleteDuplicate(IncidentLog $log): bool
     {
         if (! in_array($log->id, $this->redundantLogIds(), true)) {
@@ -271,22 +259,23 @@ class IncidentConsistencyService
         return (bool) $log->delete();
     }
 
-    private function reconstructResolution(Incident $incident): bool
+    private function reconstructLog(Incident $incident): bool
     {
-        $lastStatus = $this->lastLoggedStatus($incident);
-        $missingResolutionIds = array_column(DB::select(self::I3_MISSING_RESOLUTION_SQL), 'id');
+        $row = collect(DB::select(self::I2_I3_STATUS_MISMATCH_SQL))->firstWhere('id', $incident->id);
 
-        if (! in_array($incident->id, $missingResolutionIds, true)
-            || ! $lastStatus?->canTransitionTo(IncidentStatus::Resolved)) {
+        if ($row === null || $this->manualReviewReason($row) !== null) {
             return false;
         }
 
-        // created_at stays at the time of the repair: the real resolution time
-        // is unknown, so updated_at is only kept as a hint.
+        $last = IncidentStatus::from($row->ultimo_log_estado);
+        $current = IncidentStatus::from($row->estado_actual);
+
+        // created_at stays at the time of the repair: the real time of the
+        // change is unknown, so updated_at is only kept as a hint.
         $incident->logs()->create([
-            'action' => 'status_changed',
-            'old_value' => $lastStatus->value,
-            'new_value' => IncidentStatus::Resolved->value,
+            'action' => $last->isReopening($current) ? 'reopened' : 'status_changed',
+            'old_value' => $last->value,
+            'new_value' => $current->value,
             'user_name' => 'Diagnóstico automático',
             'metadata' => [
                 'reconstructed' => true,

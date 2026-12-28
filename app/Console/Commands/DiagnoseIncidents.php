@@ -32,11 +32,12 @@ class DiagnoseIncidents extends Command
         }
 
         $this->table(
-            ['Incidencia', 'Anomalía', 'Detalle', 'Resolución'],
+            ['Incidencia', 'Anomalía', 'Detalle', 'Desfase (s)', 'Resolución'],
             array_map(fn (array $finding): array => [
                 "#{$finding['incident_id']}",
                 $this->typeLabel($finding['type']),
                 $finding['detail'],
+                $finding['lag'] ?? '-',
                 $this->resolutionLabel($finding['resolution']),
             ], $findings),
         );
@@ -50,7 +51,7 @@ class DiagnoseIncidents extends Command
         }
 
         foreach ($manual as $finding) {
-            $this->warn("Revisión manual, incidencia #{$finding['incident_id']}: {$this->manualReason($finding['type'])}");
+            $this->warn("Revisión manual, incidencia #{$finding['incident_id']}: {$finding['reason']}");
         }
 
         $this->info(sprintf(
@@ -92,7 +93,7 @@ class DiagnoseIncidents extends Command
                 ."acción {$log->action}, fecha {$log->created_at->format('Y-m-d H:i:s')}";
         }
 
-        return "{$prefix}: reconstruir el registro de resolución de la incidencia #{$finding['incident_id']}, "
+        return "{$prefix}: reconstruir el registro que falta en la incidencia #{$finding['incident_id']}, "
             .'marcado en metadata como escrito por el diagnóstico';
     }
 
@@ -100,8 +101,8 @@ class DiagnoseIncidents extends Command
     {
         return match ($type) {
             IncidentConsistencyService::I4_DUPLICATED_LOG => 'Registro duplicado',
-            IncidentConsistencyService::I3_MISSING_RESOLUTION => 'Resuelta sin registro de resolución',
-            IncidentConsistencyService::I2_STATUS_MISMATCH => 'Estado distinto del último registro',
+            IncidentConsistencyService::I3_MISSING_RESOLUTION => 'Resuelta sin log de resolución',
+            IncidentConsistencyService::I2_STATUS_MISMATCH => 'Estado que no coincide con su último log',
             IncidentConsistencyService::I1_NO_LOGS => 'Sin historial',
         };
     }
@@ -112,15 +113,6 @@ class DiagnoseIncidents extends Command
             IncidentConsistencyService::DELETE_DUPLICATE => 'Eliminar duplicado',
             IncidentConsistencyService::RECONSTRUCT_LOG => 'Reconstruir registro',
             IncidentConsistencyService::MANUAL_REVIEW => 'Revisión manual',
-        };
-    }
-
-    private function manualReason(string $type): string
-    {
-        return match ($type) {
-            IncidentConsistencyService::I2_STATUS_MISMATCH => 'no hay información suficiente para saber si el dato erróneo es el estado o el registro.',
-            IncidentConsistencyService::I3_MISSING_RESOLUTION => 'el último estado registrado no permite pasar a resuelta, así que falta más de un registro.',
-            IncidentConsistencyService::I1_NO_LOGS => 'no queda ningún rastro a partir del cual reconstruir lo ocurrido.',
         };
     }
 }

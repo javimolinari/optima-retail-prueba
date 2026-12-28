@@ -98,7 +98,7 @@ Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se
 
 ### Ejercicio 4: JavaScript
 
-1. En <http://localhost:8000/incidents>, pulsa **Bloqueada** en «Filtro rápido sobre estos resultados». La lista cambia sin recargar y los contadores pasan a mostrar «2 de 2» y «0 de N».
+1. En <http://localhost:8000/incidents>, pulsa **Bloqueada** en «Filtro rápido sobre estos resultados». La lista cambia sin recargar y los contadores pasan a mostrar «3 de 3» y «0 de N».
 2. Abre <http://localhost:8000/incidents/7> y elige «Bloqueada» en **Nuevo estado**. Se abre una ventana de confirmación. Si cancelas, no cambia nada y el selector vuelve al estado actual.
 
 ### Ejercicio 5: diagnóstico
@@ -116,7 +116,7 @@ Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se
    php artisan incidents:diagnose
    ```
 
-3. Repite la simulación. Solo queda la #17, pendiente de revisión manual.
+3. Repite la simulación. Solo queda la #17, pendiente de revisión manual: su último registro dice `open` y su estado es `blocked`, un paso que no está permitido.
 4. Abre <http://localhost:8000/incidents/16>. El registro reconstruido indica que lo escribió la herramienta y no una persona.
 
 ## Estados y transiciones
@@ -135,15 +135,13 @@ Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se
 ### Invariantes
 
 1. **I1.** Toda incidencia tiene al menos un registro.
-2. **I2.** El estado actual de la incidencia es igual al `new_value` de su último registro con estado.
-3. **I3.** Una incidencia resuelta tiene un registro de su resolución.
+2. **I2.** El estado actual de la incidencia es igual al `new_value` de su último registro de estado.
+3. **I3.** En una incidencia resuelta, ese último registro es el de su resolución.
 4. **I4.** No hay dos registros idénticos de la misma incidencia.
 
 ### Consultas
 
-Cada consulta busca lo contrario de una invariante. Son las que ejecuta `IncidentConsistencyService`, copiadas literalmente.
-
-Una misma incidencia puede incumplir dos invariantes a la vez. Para informar de ella una sola vez, I3 excluye lo que ya detecta I1, e I2 excluye lo que ya detecta I3.
+Cada consulta busca lo contrario de una invariante; I2 e I3 comparten la misma. Son las que ejecuta `IncidentConsistencyService`, copiadas literalmente.
 
 #### I1: sin ningún registro
 
@@ -157,55 +155,42 @@ ORDER BY i.id
 
 El `LEFT JOIN` conserva todas las incidencias y deja `l.id` a `NULL` en las que no tienen registros. Crear una incidencia siempre escribe uno, así que su ausencia indica que se insertó o se borró algo fuera de la aplicación. Los datos de ejemplo no incluyen ningún caso.
 
-#### I2: estado distinto del último registro (#17)
+#### I2 e I3: el estado no coincide con el último registro (#16 y #17)
 
 ```sql
-WITH ranked AS (
+WITH ultimo AS (
     SELECT incident_id,
            new_value,
+           created_at,
            ROW_NUMBER() OVER (
                PARTITION BY incident_id
                ORDER BY created_at DESC, id DESC
            ) AS rn
     FROM incident_logs
-    WHERE new_value IS NOT NULL
+    WHERE action IN ('created', 'status_changed', 'reopened')
 )
-SELECT i.id, i.status AS estado_actual, r.new_value AS ultimo_log
+SELECT i.id,
+       i.title,
+       i.status     AS estado_actual,
+       i.updated_at AS incidencia_actualizada,
+       u.new_value  AS ultimo_log_estado,
+       u.created_at AS ultimo_log_fecha,
+       TIMESTAMPDIFF(SECOND, u.created_at, i.updated_at) AS desfase_segundos
 FROM incidents i
-JOIN ranked r ON r.incident_id = i.id AND r.rn = 1
-WHERE i.status <> r.new_value
-  AND (
-      i.status <> 'resolved'
-      OR EXISTS (
-          SELECT 1
-          FROM incident_logs l
-          WHERE l.incident_id = i.id AND l.new_value = 'resolved'
-      )
-  )
+JOIN ultimo u ON u.incident_id = i.id AND u.rn = 1
+WHERE NOT (i.status <=> u.new_value)
 ORDER BY i.id
 ```
 
-`ROW_NUMBER()` numera los registros de cada incidencia del más reciente al más antiguo, y la consulta compara el primero con el estado actual. El estado y su registro se escriben en la misma transacción, así que si difieren, uno de los dos se modificó por otra vía.
+`ROW_NUMBER()` numera los registros de estado de cada incidencia del más reciente al más antiguo, y la consulta compara el primero con el estado actual. El estado y su registro se escriben en la misma transacción, así que siempre deberían coincidir.
 
-**El desempate `id DESC` es necesario.** Dos registros pueden tener el mismo `created_at`, que solo llega al segundo. Sin el desempate, cualquiera de los dos podría salir como el último y el resultado no sería determinista.
+Los casos primero y segundo comparten consulta porque son el mismo invariante: el primero es el segundo restringido a estado resuelto. Se reportan por separado porque son dos síntomas distintos para quien opera, pero detectarlos con una sola consulta evita que una misma incidencia aparezca dos veces y resuelve además el caso de la reapertura, en el que existe un log de resolución antiguo que una comprobación por existencia daría por válido.
 
-#### I3: resuelta sin registro de resolución (#16)
+Tres detalles son deliberados:
 
-```sql
-SELECT i.id, i.title
-FROM incidents i
-LEFT JOIN incident_logs l
-       ON l.incident_id = i.id
-      AND l.new_value = 'resolved'
-WHERE i.status = 'resolved'
-  AND l.id IS NULL
-  AND EXISTS (SELECT 1 FROM incident_logs x WHERE x.incident_id = i.id)
-ORDER BY i.id
-```
-
-El `LEFT JOIN` busca solo registros de resolución y `l.id IS NULL` se queda con las incidencias que no tienen ninguno. Toda resolución normal escribe ese registro, así que si falta, el estado se cambió por otra vía.
-
-**La condición sobre `new_value` debe estar en el `ON`, no en el `WHERE`.** En el `WHERE` descartaría las filas con `NULL` que genera el `LEFT JOIN`. La consulta equivaldría a un `INNER JOIN` y no devolvería nada, sin dar ningún error.
+- **Se filtra por `action`, no por `new_value IS NOT NULL`.** Si una acción futura guardara otra cosa en esa columna, como el nombre de la persona asignada, una comprobación de nulos lo tomaría por un estado y daría un falso aviso.
+- **El desempate `id DESC` es necesario.** Dos registros pueden tener el mismo `created_at`, que solo llega al segundo. Sin el desempate, cualquiera de los dos podría salir como el último y el resultado no sería determinista.
+- **Se compara con `<=>` y no con `<>`.** Con `<>`, un registro de estado que hubiera perdido su `new_value` no aparecería nunca, porque comparar con `NULL` no da ni verdadero ni falso.
 
 #### I4: registros duplicados (#18)
 
@@ -231,18 +216,29 @@ Agrupa los registros por todos sus campos salvo el `id`, y un grupo con más de 
 | Incoherencia | Estrategia | Motivo |
 | --- | --- | --- |
 | I1: sin registros | Revisión manual | No queda ningún rastro a partir del cual reconstruir lo ocurrido |
-| I2: estado distinto del último registro | Revisión manual | No se sabe cuál de los dos datos es el erróneo |
-| I3: resuelta sin registro, y su último estado permite pasar a `resolved` | Crear el registro que falta | Solo falta un paso y se sabe cuál es |
-| I3: resuelta sin registro, y su último estado no lo permite | Revisión manual | Falta más de un paso y habría que inventarlos |
+| I2 o I3: la incidencia se modificó después de su último registro y el paso que falta está permitido | Crear el registro que falta | Se conocen el estado de partida y el de llegada |
+| I2 o I3: el paso que falta no está permitido | Revisión manual | Sería inventar una transición que el sistema nunca habría aceptado |
+| I2 o I3: la incidencia no se modificó después de su último registro | Revisión manual | Nada indica que falte un registro |
+| I2 o I3: el estado o el registro contienen un valor que no existe | Revisión manual | El propio valor es la incoherencia |
 | I4: registro duplicado | Eliminar la copia | Es idéntica a la que se conserva, así que no se pierde información |
 
-El registro que se crea para I3 lleva `reconstructed: true` y `source: incidents:diagnose` en `metadata`. Su fecha es la de la reparación, porque la de la resolución real se desconoce. El `updated_at` de la incidencia se guarda en `metadata` como pista.
+**Por qué se puede reconstruir.** El cambio de estado y su registro se escriben en una sola transacción, así que no puede existir un registro sin su cambio. Si la incidencia se modificó después de su último registro, la única lectura coherente es que falta uno. Crearlo es la acción más segura y también la más probablemente correcta. Este razonamiento vale mientras la aplicación solo modifique una incidencia al cambiar su estado, como ahora.
 
-Si una incidencia se resolvió, se reabrió y vuelve a constar como resuelta sin un segundo registro, no incumple I3 sino I2, y va a revisión manual.
+La columna «Desfase (s)» del comando muestra los segundos entre el último registro y la última modificación de la incidencia. Es una pista para quien revisa, no el único criterio.
+
+**Cómo queda marcado.** El registro creado lleva `reconstructed: true` y `source: incidents:diagnose` en `metadata`. Su fecha es la de la reparación, porque la del cambio real se desconoce. El `updated_at` de la incidencia se guarda en `metadata` como pista.
 
 ### Lo que no se corrige
 
-Cuando el estado no coincide con el último registro, el comando avisa y no cambia nada. Corregirlo en cualquiera de los dos sentidos supondría decidir cuál de los dos datos miente, y nada en los datos respalda esa elección. Además, una corrección equivocada ocultaría el error real.
+El comando **nunca modifica el estado de una incidencia**. Añadir un registro marcado no borra nada; cambiar el estado destruiría información sin dejar rastro.
+
+Tampoco reconstruye un paso que la máquina de estados no permite. Es el caso de la #17, que pasó de `open` a `blocked`: ya no sería recuperar un registro perdido, sino inventar una transición.
+
+La reconstrucción solo es defendible cuando el hueco está al final de la cadena: ahí se conocen el estado de partida, el de llegada y la ventana temporal en que ocurrió. Un salto intermedio no ofrece ninguna de las tres cosas —ni cuántos pasos se perdieron, ni en qué orden, ni cuándo—, así que no se reconstruye: se notifica. Un registro de auditoría con datos inventados es peor que uno con un hueco visible.
+
+**Reaperturas.** Si una incidencia resuelta se reabre y vuelve a constar como resuelta sin registro, el comando la detecta. Si su último registro es la reapertura (`open`), va a revisión manual, porque `open → resolved` no está permitido. Si después se registró el paso a revisión, se reconstruye la resolución.
+
+**Alcance del diagnóstico.** Esta herramienta asume que las inconsistencias proceden de fallos del propio sistema —despliegues parciales, versiones anteriores sin transacción, limpiezas de datos mal ejecutadas— y no de manipulación directa de la base de datos. Frente a alguien con permiso de escritura sobre el motor, ninguna comprobación en la capa de aplicación ofrece garantías: se pueden escribir estados que ni siquiera existen en el enum, o eliminar el historial completo. La respuesta a ese escenario no es detectarlo a posteriori, sino restringir permisos.
 
 ### La excepción a la inmutabilidad
 
@@ -250,7 +246,8 @@ Las tres estrategias que plantea el enunciado —crear logs, ajustar estados o m
 
 ### SQL para detectar, modelos para corregir
 
-Las detecciones son SQL directo, para que lo documentado aquí sea lo que se ejecuta; las correcciones pasan por los modelos de Eloquent, para que tengan las mismas protecciones que el resto de la aplicación.
+- Las detecciones son SQL directo para que la consulta documentada sea literalmente la que se ejecuta.
+- Las correcciones pasan por los modelos para que tengan las mismas protecciones que el resto de la aplicación.
 
 ## Decisiones técnicas
 

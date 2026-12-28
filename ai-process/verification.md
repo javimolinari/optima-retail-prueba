@@ -65,7 +65,7 @@ Laravel 13 acepta una petición sin token válido si el navegador la marca como 
 | Migraciones | Crear las tres tablas, revertirlas y volver a crearlas | Funciona en ambos sentidos |
 | Claves foráneas | Consultar el esquema creado | `incident_logs` y `incident_comments` apuntan a `incidents` con borrado en cascada |
 | Índices | Consultar el esquema creado | `(status, priority)` y `created_at` en `incidents`; `(incident_id, created_at)` en las otras dos tablas |
-| Estados centralizados | Buscar estados escritos a mano fuera del enum | Solo dos: el valor por defecto de la migración y la lista del JavaScript que pide confirmación (retirada después: ahora se confirma cualquier cambio). Ninguno define transiciones. Las consultas del diagnóstico, reescritas después en SQL, también contienen `resolved` escrito a mano |
+| Estados centralizados | Buscar estados escritos a mano fuera del enum | Solo dos: el valor por defecto de la migración y la lista del JavaScript que pide confirmación (retirada después: ahora se confirma cualquier cambio). Ninguno define transiciones. Las consultas del diagnóstico, reescritas después en SQL, no contienen ninguno |
 | Transiciones coherentes | Probar las 16 combinaciones | Se aceptan las 6 permitidas y se rechazan las otras 10 |
 | Cambios críticos registrados | Contar los registros tras cada transición y al crear | Exactamente uno por cambio, y `reopened` al reabrir |
 | Transacciones | Provocar un fallo al escribir el registro | Se revierte todo: ni cambia el estado ni se crea la incidencia |
@@ -79,7 +79,7 @@ El índice `(status, priority)` no sirve para filtrar solo por prioridad, porque
 | Asignación masiva | Todos los modelos definen una lista de campos permitidos. `status` no está en la de `Incident`. |
 | Escape en Blade | No hay ningún `{!! !!}`. El JavaScript solo escribe con `textContent`. |
 | CSRF | Los cinco formularios POST, incluidos los de inicio y cierre de sesión, llevan `@csrf`. El único formulario sin él es el buscador, que es GET. |
-| SQL | No hay `DB::raw()`. Las cuatro consultas SQL literales, en `IncidentConsistencyService`, son constantes sin datos del usuario. |
+| SQL | No hay `DB::raw()`. Las tres consultas SQL literales, en `IncidentConsistencyService`, son constantes sin datos del usuario. |
 | `.env` | Ignorado por git y ausente de todo el historial. `.env.example` tiene vacías la clave de la aplicación y la contraseña de la base de datos. |
 | Claves foráneas | Presentes en el esquema creado, con `ON DELETE CASCADE`. MySQL rechaza un registro sin incidencia. |
 | Secretos y rutas locales | Ninguno en los archivos actuales. `ai-process/SPEC.md` contenía una ruta local, ya sustituida, que sigue en el historial de git. |
@@ -138,30 +138,41 @@ No hay desplazamiento horizontal en ningún ancho, ni en el listado, la ficha, e
 
 ## Detecciones del diagnóstico reescritas en SQL
 
-Las detecciones de `IncidentConsistencyService` pasaron de Eloquent a SQL directo, una consulta por invariante. Las correcciones siguen usando los modelos.
+Las detecciones de `IncidentConsistencyService` pasaron de Eloquent a SQL directo. Las correcciones siguen usando los modelos.
+
+Hubo dos versiones. La primera tenía una consulta por invariante. La segunda, la actual, une I2 e I3 en una sola, que compara el estado con el último registro.
 
 ### Filas que devuelve cada consulta
 
 Ejecutadas directamente en la base de datos, con los datos recién sembrados:
 
-| Invariante | Filas | Esperadas | Resultado |
-| --- | --- | --- | --- |
-| I1: sin registros | 0 | 0 | Los datos de ejemplo no incluyen ninguna |
-| I2: estado distinto del último registro | 1 | 1 | #17: `in_review` frente a `blocked` |
-| I3: resuelta sin registro de resolución | 1 | 1 | #16 |
-| I4: registro duplicado | 1 | 1 | #18: registros #44 y #45; se conserva el #44 |
+| Consulta | Filas | Resultado |
+| --- | --- | --- |
+| I1: sin registros | 0 | Los datos de ejemplo no incluyen ninguna |
+| I2 e I3: estado distinto del último registro | 2 | #16, `resolved` frente a `in_review`: se reconstruye. #17, `blocked` frente a `open`: revisión manual |
+| I4: registro duplicado | 1 | #18: registros #42 y #43; se conserva el #42 |
 
-Si la condición de I3 se mueve del `ON` al `WHERE`, devuelve 0 filas. Si I2 no excluye los casos de I3, devuelve 2, porque repite la #16.
+La #17 se cambió en el seeder. Antes representaba un paso permitido y, con la regla nueva, se habría reparado sola.
 
-### Correcciones a las consultas propuestas
+### Casos probados en transacciones revertidas
 
-- **I4 agrupaba registros que no eran idénticos.** No tenía en cuenta `metadata` ni distinguía mayúsculas. En una prueba con tres registros distintos los tomó por copias, y el comando habría borrado dos válidos. Ahora agrupa también por `metadata` y por el valor binario de los textos.
-- **I4 usaba `GROUP_CONCAT`**, que corta el resultado a los 1024 bytes. Se cambió por `JSON_ARRAYAGG` y se probó con más de 300 copias.
-- **I3 repetía los casos de I1** cuando una incidencia resuelta no tenía ningún registro. Ahora los excluye.
+| Caso | Resultado |
+| --- | --- |
+| Resuelta, reabierta y resuelta de nuevo sin registro | Detectada. Revisión manual, porque `open → resolved` no está permitido |
+| Igual, pero con el paso a revisión registrado tras la reapertura | Detectada y reconstruida |
+| Reapertura sin registro | Reconstruida con la acción `reopened` |
+| Paso permitido, con desfase cero, negativo o sin `updated_at` | Revisión manual |
+| Estado o registro con un valor que no existe en el enum | Revisión manual, sin errores |
+| Registro de estado sin `new_value` | Revisión manual. Con `<>` en la consulta no se detectaba |
+| Acción futura que guarda un nombre en `new_value` | Se ignora. La primera versión daba un falso aviso |
+| Resuelta y sin ningún registro | Aparece una sola vez, en I1 |
 
-### Comparación con la versión anterior
+En las reconstrucciones, la fila de `incidents` no cambió, y repetir la reparación no escribió nada.
 
-Se ejecutaron ambas versiones con los datos sembrados y con 13 casos adicionales, en transacciones revertidas. Coinciden en todo salvo en dos casos con un registro sin `new_value`: la versión anterior los marcaba como estado distinto y la nueva los ignora, como define I2. La aplicación nunca escribe un registro así.
+### Correcciones a la consulta de duplicados propuesta
+
+- **Agrupaba registros que no eran idénticos.** No tenía en cuenta `metadata` ni distinguía mayúsculas. En una prueba con tres registros distintos los tomó por copias, y el comando habría borrado dos válidos. Ahora agrupa también por `metadata` y por el valor binario de los textos.
+- **Usaba `GROUP_CONCAT`**, que corta el resultado a los 1024 bytes. Se cambió por `JSON_ARRAYAGG` y se probó con más de 300 copias.
 
 ### La simulación no escribe nada
 
@@ -170,7 +181,7 @@ Filas según `php artisan db:show --counts`, con los datos recién sembrados:
 | Tabla | Antes de `--dry-run` | Después |
 | --- | --- | --- |
 | `incidents` | 18 | 18 |
-| `incident_logs` | 45 | 45 |
+| `incident_logs` | 43 | 43 |
 | `incident_comments` | 10 | 10 |
 
-`CHECKSUM TABLE` tampoco cambia en ninguna de las tres. Después se ejecutó el diagnóstico real: eliminó el registro #45, reconstruyó el de la #16 y dejó solo la #17, para revisión manual.
+`CHECKSUM TABLE` tampoco cambia en ninguna de las tres. Después se ejecutó el diagnóstico real: eliminó el registro #43, reconstruyó el de la #16 y dejó solo la #17, para revisión manual.
