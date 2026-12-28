@@ -24,7 +24,7 @@ enum IncidentPriority: string
     public function badgeClass(): string
     {
         return match ($this) {
-            self::Low => 'text-bg-light',
+            self::Low => 'text-bg-light border',
             self::Medium => 'text-bg-secondary',
             self::High => 'text-bg-warning',
             self::Critical => 'text-bg-danger',
