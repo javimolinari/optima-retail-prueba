@@ -10,7 +10,9 @@
 1. **Especificación.** [SPEC.md](SPEC.md) fija el modelo de datos, la máquina de estados, las restricciones técnicas, la lista de archivos y la política de diagnóstico.
 2. **Plan previo.** La especificación exigía un plan antes de escribir código. La IA lo presentó junto con seis problemas detectados en el propio encargo.
 3. **Aprobación con correcciones.** Se aprobaron las seis propuestas y se pidió leer el nombre de la aplicación con `config('app.name')`, explicar la regla de reapertura y documentar la base de datos de tests.
-4. **Ejecución por etapas y verificación.** Se pidió completar las cinco etapas con un commit por cada una, intentar romper la aplicación y auditar la seguridad. El resultado está en [verification.md](verification.md).
+4. **Ejecución por etapas y verificación.** Se pidió completar las cinco etapas con un commit por cada una, intentar romper la aplicación y auditar la seguridad. Las instrucciones están en [SPEC_STAGE_2.md](SPEC_STAGE_2.md) y el resultado, en [verification.md](verification.md).
+
+Las normas generales de trabajo del autor están en [ENGINEERING-STANDARDS.md](ENGINEERING-STANDARDS.md). Se añadieron al repositorio durante la cuarta fase.
 
 ## Problemas del encargo detectados por la IA
 
@@ -31,7 +33,7 @@ La IA generó el código de la aplicación, las migraciones, las vistas, el Java
 
 - **Fechas desplazadas en los datos de ejemplo.** El seeder calculaba cada fecha a partir del reloj simulado de la incidencia anterior y algunas acababan meses atrás. Se detectó al leer la salida del diagnóstico y se corrigió restableciendo el reloj.
 - **Etiqueta «Baja» casi invisible.** Era gris claro sobre blanco. Se vio en una captura de pantalla y se añadió un borde.
-- Los defectos encontrados durante la verificación final están en [verification.md](verification.md).
+- **Error 500 al enviar listas en campos de texto.** Se detectó en la verificación final. La primera corrección no funcionó y hubo que hacer una segunda. Los detalles están en [verification.md](verification.md).
 - [PENDIENTE: añade los errores que encuentres en tu propia revisión.]
 
 ## Cambios y correcciones manuales

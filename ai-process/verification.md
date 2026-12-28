@@ -1,0 +1,76 @@
+# Verificación adversarial y auditoría de seguridad
+
+Realizada por la IA el 28/12/2026, al terminar la etapa (e), con PHP 8.4.29, Laravel 13.49 y MySQL 8.4.13. Las peticiones se enviaron con `curl` a un servidor PHP real, sin pasar por la interfaz. Son comprobaciones manuales: no forman parte de la suite de tests.
+
+## Resumen
+
+- Las once comprobaciones pedidas dan el resultado esperado. La 10 tiene un matiz, explicado abajo.
+- Al ampliar la comprobación 3 apareció **un defecto real**, un error 500, ya corregido.
+- Antes, durante el desarrollo, se corrigieron otros dos fallos: las fechas del seeder y una etiqueta ilegible.
+
+## Defecto encontrado y corregido
+
+**Síntoma.** Al enviar un campo de texto como lista (`title[]=x`), la validación lo rechazaba, pero la siguiente carga de la página devolvía un error 500. No se guardaba nada.
+
+**Causa.** Laravel devuelve al formulario los datos rechazados y Blade no puede imprimir una lista. Afectaba a los tres formularios.
+
+**Primer intento, fallido.** Se limpiaron los datos en `prepareForValidation()`. Al repetir la prueba seguía el error 500, porque Laravel recupera los datos de la petición original y no del *form request*.
+
+**Solución.** `failedValidation()` descarta los valores que no son texto en la petición original. Repetida la prueba, los tres formularios responden 200 con errores en español y conservan los valores válidos.
+
+## Comprobaciones
+
+| N.º | Prueba | Resultado observado |
+| --- | --- | --- |
+| 1 | Desde `resolved`, enviar `blocked`, `in_review`, `resolved`, un valor inexistente, vacío y una lista | Redirección con error en el campo; 422 si se pide JSON. Ningún registro nuevo. |
+| 2 | Crear con `status=resolved`, `id=999` y `created_at=2001-01-01` | Los tres se ignoran. Se crea como `open`, con su registro `created`. |
+| 3 | Título vacío, título de 161 caracteres, prioridad `urgent` y sin solicitante | Errores en español en cada campo y nada guardado. Un título de 160 caracteres con tilde se acepta. Las listas causaban el defecto descrito arriba. |
+| 4 | `<script>alert(1)</script>` en título, descripción, solicitante, asignado, autor, comentario y búsqueda | El código fuente contiene `&lt;script&gt;` en todos los casos y ninguna etiqueta sin escapar. |
+| 5 | Buscar `50%`, `%`, `_` y `\` | `50%` y `%` devuelven solo la incidencia que contiene ese símbolo. `_` devuelve solo textos con guion bajo. `\` no devuelve nada. |
+| 6 | Enviar los tres formularios sin token CSRF | 419 en los tres. Mismo número de filas antes y después. |
+| 7 | `DELETE` directo de una incidencia con 4 registros y 2 comentarios | Quedan 0 registros y 0 comentarios. |
+| 8 | Dos `--dry-run` seguidos | Salida idéntica byte a byte. Mismo número de filas (18, 45 y 10) y mismo `CHECKSUM TABLE`. |
+| 9 | Diagnóstico real y después `--dry-run` | Se elimina el registro #45 y se reconstruye el de la #16. Solo queda la #17, para revisión manual. |
+| 10 | Dos cambios simultáneos sobre la misma incidencia | Con el mismo destino, uno se aplica, el otro recibe un error en el formulario y se escribe un único registro. |
+| 11 | Número de consultas | Listado: 1 consulta con 15 filas y 1 con 200. Ficha: 3 consultas, también tras añadir 100 comentarios y 100 registros. |
+
+La comprobación 11 no cuenta las consultas de sesión, que no dependen del número de filas.
+
+### Detalle de la comprobación 10
+
+Un tercer proceso retuvo el bloqueo de la fila mientras llegaban ambas peticiones. Así las dos superaron la validación del formulario y compitieron de verdad en el servicio.
+
+- **Mismo destino** (`in_review → resolved`, dos veces): se aplica uno y el otro recibe «No se puede cambiar el estado de «Resuelta» a «Resuelta»».
+- **Destinos distintos** (`blocked` y `resolved`): **se aplicaron los dos**, en orden y con dos registros: `in_review → blocked → resolved`. Es una secuencia permitida y el historial es coherente. Sin embargo, la segunda persona actuó viendo un estado que ya no era el actual y no recibe ningún aviso. Evitarlo exigiría enviar en el formulario el estado que esa persona veía.
+
+### Otras pruebas
+
+- **Diagnóstico con casos adicionales**, en una transacción revertida:
+  - Sin historial, resuelta con último registro `open` y resuelta de nuevo tras una reapertura: revisión manual en los tres casos.
+  - Registro triplicado: se marcan las dos copias sobrantes.
+  - Registros que solo difieren en mayúsculas o en `metadata`: no se consideran duplicados.
+- **Navegador (Chrome):** sin desbordamiento horizontal a 375, 768 y 1440 px. El filtro rápido mantiene los contadores sincronizados. Cancelar la confirmación no envía nada.
+- **Tests:** se rompió el código a propósito de tres formas (reapertura mal registrada, `open → resolved` permitido y cambio sin registro). En cada caso falló el test correspondiente.
+- **README:** se siguieron los pasos en un clon nuevo con una base de datos temporal. La instalación, los tests, la aplicación y el diagnóstico funcionaron.
+- **URL:** un identificador inexistente, `1abc` o un número enorme devuelven 404.
+
+## Auditoría de seguridad
+
+| Aspecto | Resultado |
+| --- | --- |
+| Asignación masiva | Todos los modelos definen una lista de campos permitidos. `status` no está en la de `Incident`. |
+| Escape en Blade | No hay ningún `{!! !!}`. El JavaScript solo escribe con `textContent`. |
+| CSRF | Los tres formularios POST incluyen `@csrf`. El único formulario sin él es el buscador, que es GET. |
+| SQL | No hay `DB::raw()`. Los dos fragmentos SQL literales, en `IncidentConsistencyService`, son constantes sin datos del usuario. |
+| `.env` | Ignorado por git y ausente de todo el historial. `.env.example` tiene vacías la clave de la aplicación y la contraseña de la base de datos. |
+| Claves foráneas | Presentes en el esquema creado, con `ON DELETE CASCADE`. MySQL rechaza un registro sin incidencia. |
+| Secretos y rutas locales | Ninguno en el código. `ai-process/SPEC.md` sí menciona una ruta local (`/home/…`). |
+| Dependencias | `composer audit` no encuentra avisos de seguridad. |
+
+## Limitaciones conocidas
+
+- **Sin autenticación.** Cualquiera puede escribir cualquier nombre. El historial recoge lo declarado, no una identidad comprobada.
+- **Páginas de error en inglés.** Las páginas 404 y 419 son las de Laravel. Traducirlas exigía archivos fuera de la lista de la especificación.
+- **Precisión de un segundo.** Dos cambios idénticos y legítimos en el mismo segundo se tomarían por duplicados. Para repetir un cambio hay que recorrer antes otros estados, así que es improbable en un uso normal.
+- **Inmutabilidad solo en la aplicación.** Ningún mecanismo de la base de datos impide editar `incident_logs`.
+- **Código repetido.** `failedValidation()` es igual en los tres *form requests*, porque la especificación no permitía *traits* ni archivos adicionales.
