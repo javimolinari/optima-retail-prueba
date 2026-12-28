@@ -10,6 +10,7 @@
 > | --- | --- |
 > | Actor identity: "There is no authentication" | Session login; the actor is the signed-in user (part 4) |
 > | Files to create: "Create nothing else" | Lifted for a base form request, error pages, login and a stylesheet (parts 2 and 4) |
+> | Database: two indexes on `incidents` | A third one, on `priority` (part 9) |
 > | Test: three cases, nothing more | Two authentication tests were added (part 4) |
 > | Views: cards below the `md` breakpoint | Cards below `lg`, 992px, so that tablets get them too (part 4) |
 > | Resolution policy: never correct a status mismatch | A missing last log is reconstructed when the step is legal (part 6) |

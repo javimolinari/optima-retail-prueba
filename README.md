@@ -335,7 +335,7 @@ Hay una excepción: los logs que reconstruye `incidents:diagnose` se firman como
 
 ## Decisiones técnicas
 
-- **El enum es la única fuente de verdad.** `IncidentStatus` define las transiciones, las etiquetas y los colores. Los `match` no tienen rama `default`, así que un estado nuevo sin tratar falla de forma visible.
+- **El enum es la única fuente de verdad.** `IncidentStatus` define las transiciones, las etiquetas y los colores. Los `match` no tienen rama `default`, así que un estado nuevo sin tratar falla de forma visible. Las acciones de los logs están en `IncidentLogAction`.
 - **Bloqueo de fila.** Dos peticiones simultáneas podrían leer el mismo estado, validarlo ambas y escribir logs contradictorios. `IncidentStatusService` vuelve a leer la incidencia con `lockForUpdate()` y comprueba la transición dentro de la transacción. La segunda petición espera, ve el estado ya cambiado y recibe un error en el formulario.
 - **Validación en dos niveles.** El formulario da un error claro en el campo. El servicio repite la comprobación para cualquier código que no pase por el formulario.
 - **`status` no admite asignación masiva.** Solo lo escribe el servicio, junto con su log.
@@ -357,4 +357,4 @@ Estas tres tienen una solución clara que no se ha implementado a propósito:
 
 ## Uso de IA
 
-El proceso está documentado en [ai-process/README.md](ai-process/README.md) y las comprobaciones realizadas, en [ai-process/05-VERIFICATION.md](ai-process/05-VERIFICATION.md).
+El resumen está en [ai-process/README.md](ai-process/README.md), que es el único archivo que hace falta leer. El resto de esa carpeta son anexos, como las [comprobaciones realizadas](ai-process/05-VERIFICATION.md).

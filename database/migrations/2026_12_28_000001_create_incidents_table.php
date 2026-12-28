@@ -24,7 +24,9 @@ return new class extends Migration
             $table->string('assigned_to', 120)->nullable();
             $table->timestamps();
 
+            // Also serves the filter by status alone, but not by priority alone.
             $table->index(['status', 'priority']);
+            $table->index('priority');
             $table->index('created_at');
         });
     }

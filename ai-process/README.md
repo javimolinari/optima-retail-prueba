@@ -1,6 +1,6 @@
 # Uso de IA en esta prueba
 
-Los documentos están numerados en el orden en que se usan:
+**Basta con leer este archivo.** Resume las herramientas, los prompts, lo que generó la IA, los errores encontrados y los cambios manuales. Los demás documentos son anexos para quien quiera ver el detalle, numerados en el orden en que se usan:
 
 | N.º | Documento | Contenido |
 | --- | --- | --- |
@@ -27,6 +27,7 @@ Los documentos están numerados en el orden en que se usan:
 7. **Tercera fase.** Se pidió un acceso de sesión mínimo para que el historial identifique a usuarios reales, corregir la vista en móvil a partir de un diagnóstico y mejorar el aspecto.
 8. **Diagnóstico en SQL.** Se pidió reescribir las detecciones en SQL directo y, después, corregir su lógica para comparar el estado solo con el último registro.
 9. **Cambios de interfaz.** En varios mensajes se pidió agrupar los paneles, cambiar el estado desde un modal, navegar entre incidencias en móvil, asignar solo a usuarios existentes y rediseñar las tarjetas.
+10. **Contraste con el enunciado.** Se pidió comparar el proyecto con el texto completo de la prueba y debatir cada diferencia antes de cambiar nada. El autor decidió mantener el cambio de estado en la ficha y explicar el motivo.
 
 ## Problemas del encargo detectados por la IA
 
@@ -50,6 +51,7 @@ La IA generó el código de la aplicación, las migraciones, las vistas, el Java
 - **Error 500 al enviar listas en campos de texto.** Se detectó en la verificación final. La primera corrección no funcionó y hubo que hacer una segunda. Los detalles están en [05-VERIFICATION.md](05-VERIFICATION.md).
 - **Tarjetas que no aparecían a 768 px.** La IA usó un límite de 767,98 px y dio la vista por comprobada sin mirar qué diseño salía justo a 768 px. Lo detectó el autor.
 - **Ejercicio 2 mal interpretado.** La especificación no lo definía y la IA supuso que trataba de los cambios de estado. El autor aclaró que es la base de datos y el modelo de datos, y se corrigió el README.
+- **El README prometía algo que no ocurría.** Decía que el diagnóstico avisaba de los saltos en mitad del historial, pero no los detectaba. Se vio al contrastar el proyecto con el enunciado y se añadió la detección.
 - [PENDIENTE: añade los errores que encuentres en tu propia revisión.]
 
 ## Cambios y correcciones manuales

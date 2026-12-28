@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\IncidentLogAction;
 use App\Enums\IncidentStatus;
 use App\Models\Incident;
 use App\Models\IncidentLog;
@@ -21,8 +22,9 @@ use Illuminate\Support\Facades\DB;
  *
  * I3 is I2 restricted to resolved incidents, so one query detects both. The
  * detections are raw SQL, and the README shows these same queries: keep both in
- * step. Repairs go through the models. They only add missing logs or delete
- * exact copies, and never change the status of an incident.
+ * step. That is also why they spell out the values of IncidentLogAction. Repairs
+ * go through the models. They only add missing logs or delete exact copies, and
+ * never change the status of an incident.
  *
  * @phpstan-type Finding array{type: string, resolution: string, incident_id: int, log: ?IncidentLog, detail: string, lag: ?int, reason: ?string}
  */
@@ -330,7 +332,7 @@ class IncidentConsistencyService
         // created_at stays at the time of the repair: the real time of the
         // change is unknown, so updated_at is only kept as a hint.
         $incident->logs()->create([
-            'action' => $last->isReopening($current) ? 'reopened' : 'status_changed',
+            'action' => IncidentLogAction::forTransition($last, $current)->value,
             'old_value' => $last->value,
             'new_value' => $current->value,
             'user_name' => 'Diagnóstico automático',

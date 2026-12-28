@@ -70,7 +70,7 @@ Laravel 13 acepta una petición sin token válido si el navegador la marca como 
 | Cambios críticos registrados | Contar los registros tras cada transición y al crear | Exactamente uno por cambio, y `reopened` al reabrir |
 | Transacciones | Provocar un fallo al escribir el registro | Se revierte todo: ni cambia el estado ni se crea la incidencia |
 
-El índice `(status, priority)` no sirve para filtrar solo por prioridad, porque esa columna va en segundo lugar. Con este volumen no se nota.
+El índice `(status, priority)` no sirve para filtrar solo por prioridad, porque esa columna va en segundo lugar. Más tarde se añadió un índice propio para ella; ver [Índice de prioridad y acciones de los logs](#índice-de-prioridad-y-acciones-de-los-logs).
 
 ## Auditoría de seguridad
 
@@ -243,3 +243,13 @@ El README decía que el diagnóstico notificaba los saltos intermedios, pero no 
 | Altura de las filas a 1440 px | El botón más ancho partía la fecha en dos líneas y alargaba todas las filas. Se corrigió: 10 de las 19 ocupan una sola línea |
 | `UPDATE` directo en MySQL, en una transacción revertida | No cambia `updated_at`, así que el diagnóstico lo deja para revisión manual |
 | Diagnóstico tras cambiar los mensajes | Los mismos cuatro hallazgos y las mismas resoluciones |
+
+## Índice de prioridad y acciones de los logs
+
+| Prueba | Resultado observado |
+| --- | --- |
+| `EXPLAIN` del listado con 20.000 incidencias, filtrando solo por prioridad | Usa el índice nuevo, `priority`, y lee unas 1.000 filas. Antes no usaba ninguno y recorría toda la tabla |
+| `EXPLAIN` filtrando por estado, y por estado y prioridad | Usa `(status, priority)` en ambos casos |
+| Migrar y revertir las migraciones | Funciona en ambos sentidos |
+| Acciones de los logs escritas a mano fuera de `IncidentLogAction` | Solo en las consultas SQL del diagnóstico, para que coincidan con las del README |
+| Ficha con una acción desconocida en un log | Se muestra el valor tal cual, sin error |

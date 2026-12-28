@@ -69,12 +69,7 @@
                         @forelse ($incident->logs as $log)
                             <li>
                                 <div class="fw-semibold">
-                                    {{ match ($log->action) {
-                                        'created' => 'Incidencia creada',
-                                        'status_changed' => 'Cambio de estado',
-                                        'reopened' => 'Reapertura',
-                                        default => $log->action,
-                                    } }}
+                                    {{ App\Enums\IncidentLogAction::tryFrom($log->action)?->label() ?? $log->action }}
                                 </div>
                                 <div>
                                     @foreach (array_filter([$log->old_value, $log->new_value]) as $value)

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\IncidentLogAction;
 use App\Enums\IncidentStatus;
 use App\Models\Incident;
 use App\Models\IncidentComment;
@@ -34,7 +35,7 @@ class IncidentStatusService
             $incident->save();
 
             $incident->logs()->create([
-                'action' => 'created',
+                'action' => IncidentLogAction::Created->value,
                 'old_value' => null,
                 'new_value' => $incident->status->value,
                 'user_name' => $this->actorName(),
@@ -65,7 +66,7 @@ class IncidentStatusService
             $locked->save();
 
             $locked->logs()->create([
-                'action' => $current->isReopening($target) ? 'reopened' : 'status_changed',
+                'action' => IncidentLogAction::forTransition($current, $target)->value,
                 'old_value' => $current->value,
                 'new_value' => $target->value,
                 'user_name' => $this->actorName(),

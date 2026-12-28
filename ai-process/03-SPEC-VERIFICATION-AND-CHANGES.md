@@ -218,3 +218,8 @@ The full text of the technical test was compared with the project, point by poin
   changes made around it, and that a missing log is only the most likely cause.
 - The README, the command and the detail page use the words of the test: "log" and
   "inconsistencia".
+- `incidents.priority` gets its own index, because the composite one cannot serve a filter by
+  priority alone.
+- The log actions move to an enum, `IncidentLogAction`, as the statuses already were.
+- `ai-process/README.md` is presented as the only file to read, since the test asks for a
+  brief one. The rest are annexes.
