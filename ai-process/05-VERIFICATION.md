@@ -234,3 +234,12 @@ El README decía que el diagnóstico notificaba los saltos intermedios, pero no 
 | Historial correcto con reapertura, o con todos los registros en el mismo segundo | Ningún aviso |
 | Registro duplicado en mitad del historial | Aparece solo como duplicado, no como salto |
 | SQL del README frente al código | Las cuatro consultas son idénticas |
+
+## Botón «Gestionar» y vocabulario del enunciado
+
+| Prueba | Resultado observado |
+| --- | --- |
+| Listado a 320, 375, 768, 992, 1024, 1200 y 1440 px, con Chrome | Sin desplazamiento horizontal. El botón cabe y las tarjetas de móvil no cambian |
+| Altura de las filas a 1440 px | El botón más ancho partía la fecha en dos líneas y alargaba todas las filas. Se corrigió: 10 de las 19 ocupan una sola línea |
+| `UPDATE` directo en MySQL, en una transacción revertida | No cambia `updated_at`, así que el diagnóstico lo deja para revisión manual |
+| Diagnóstico tras cambiar los mensajes | Los mismos cuatro hallazgos y las mismas resoluciones |

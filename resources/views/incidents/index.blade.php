@@ -166,8 +166,8 @@
                             {{-- On small screens this link covers the whole header of the card. --}}
                             <td class="incident-open">
                                 <a class="btn btn-outline-primary" href="{{ route('incidents.show', ['incident' => $incident, ...$filters]) }}"
-                                   aria-label="Ver la incidencia #{{ $incident->id }}: {{ $incident->title }}">
-                                    <span class="d-none d-lg-inline">Ver</span><i class="bi bi-chevron-right" aria-hidden="true"></i>
+                                   aria-label="Gestionar la incidencia #{{ $incident->id }}: {{ $incident->title }}">
+                                    <span class="d-none d-lg-inline">Gestionar</span><i class="bi bi-chevron-right" aria-hidden="true"></i>
                                 </a>
                             </td>
                         </tr>

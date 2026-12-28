@@ -184,8 +184,8 @@ class InconsistentDataSeeder extends Seeder
     }
 
     /**
-     * Simulates a manual UPDATE in the database: the status changes, no log is
-     * written.
+     * Simulates code that bypasses IncidentStatusService: the status and
+     * updated_at change, but no log is written.
      */
     private function overwriteStatus(Incident $incident, IncidentStatus $status): void
     {

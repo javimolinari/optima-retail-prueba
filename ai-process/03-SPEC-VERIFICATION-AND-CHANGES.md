@@ -209,3 +209,12 @@ The full text of the technical test was compared with the project, point by poin
   steps are missing, who made them or when.
 - The seeder adds one example, incident #19, and the README explains for each case how it
   is detected and how it is solved, or why it cannot be.
+- The status is still changed on the detail page only, although the test asks for the action
+  on the main screen. The author decided it: the list lacks the context to close an incident
+  responsibly. The list button now says "Gestionar", and the README explains the decision
+  under "Diferencias con el enunciado".
+- The README no longer calls a missing log "the only coherent reading". It says that the
+  transaction prevents these inconsistencies inside the application, so they come from
+  changes made around it, and that a missing log is only the most likely cause.
+- The README, the command and the detail page use the words of the test: "log" and
+  "inconsistencia".

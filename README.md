@@ -1,6 +1,6 @@
 # Panel operativo de incidencias
 
-Aplicación Laravel para registrar incidencias, moverlas por un ciclo de estados controlado y consultar quién cambió qué y cuándo. Incluye un comando que detecta incoherencias entre las incidencias y su historial.
+Aplicación Laravel para registrar incidencias, moverlas por un ciclo de estados controlado y consultar quién cambió qué y cuándo. Incluye un comando que detecta inconsistencias entre las incidencias y su historial.
 
 ## Requisitos
 
@@ -83,7 +83,7 @@ Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se
 ### Ejercicio 1: interfaz
 
 1. Abre <http://localhost:8000/incidents>. Verás los contadores por estado, el buscador y 19 incidencias.
-2. Abre las herramientas de desarrollo del navegador y elige un ancho de 768 px o menos. Cada fila de la tabla pasa a ser una tarjeta, que se abre pulsando su cabecera; en escritorio se usa el botón **Ver**. Al abrir una incidencia aparece una botonera inferior con **Volver** y dos flechas, que recorren las incidencias en el orden del listado y respetan la búsqueda.
+2. Abre las herramientas de desarrollo del navegador y elige un ancho de 768 px o menos. Cada fila de la tabla pasa a ser una tarjeta, que se abre pulsando su cabecera; en escritorio se usa el botón **Gestionar**. Al abrir una incidencia aparece una botonera inferior con **Volver** y dos flechas, que recorren las incidencias en el orden del listado y respetan la búsqueda.
 3. Pulsa **Nueva incidencia** y después **Crear incidencia** sin rellenar nada. Aparece un error en cada campo obligatorio.
 4. Rellena título, prioridad y solicitante, y créala. Se abre la ficha #20, con «Incidencia creada» en el historial, a nombre de Lucía Ferrer.
 5. Añade un comentario. También queda firmado por Lucía Ferrer, sin pedir ningún nombre.
@@ -128,9 +128,9 @@ Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se
    ```
 
 3. Repite la simulación. Quedan dos, pendientes de revisión manual:
-   - **#17:** su último registro dice `open` y su estado es `blocked`, un paso que no está permitido.
-   - **#19:** a su historial le faltan registros intermedios.
-4. Abre <http://localhost:8000/incidents/16>. El registro reconstruido indica que lo escribió la herramienta y no una persona.
+   - **#17:** su último log dice `open` y su estado es `blocked`, un paso que no está permitido.
+   - **#19:** a su historial le faltan logs intermedios.
+4. Abre <http://localhost:8000/incidents/16>. El log reconstruido indica que lo escribió la herramienta y no una persona.
 
 ## Estados y transiciones
 
@@ -141,16 +141,18 @@ Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se
 | Bloqueada (`blocked`) | En revisión, Resuelta |
 | Resuelta (`resolved`) | Abierta (reapertura) |
 
-## Ejercicio 5: diagnóstico de incoherencias
+## Ejercicio 5: diagnóstico de inconsistencias
+
+**De dónde salen estas inconsistencias.** La aplicación guarda el estado de la incidencia y su log en una sola transacción: si uno de los dos falla, no se guarda ninguno. Por eso, mientras los cambios pasen por la aplicación, estas inconsistencias no deberían producirse. Aparecen cuando algo se la salta: una corrección a mano en la base de datos, un script, una importación o una versión anterior sin transacción.
 
 `InconsistentDataSeeder` crea 15 incidencias coherentes y cuatro con un problema deliberado. El tercer caso del enunciado, «un log duplicado o incoherente», se simula en sus dos variantes:
 
 | Caso | Ejemplo | Cómo se detecta | Cómo se soluciona |
 | --- | --- | --- | --- |
-| 1. Resuelta sin registro de resolución | #16 | Su estado no coincide con el último registro | Se crea el registro que falta |
-| 2. El estado no coincide con el último registro | #17 | Igual que el anterior | Se crea el registro que falta si ese paso está permitido. En la #17 no lo está, así que va a revisión manual |
-| 3a. Registro duplicado | #18 | Hay dos registros idénticos | Se borra la copia |
-| 3b. Registro incoherente: un salto en el historial | #19 | Un registro no empieza en el estado donde terminó el anterior | **No se puede solucionar.** Solo se avisa: no se sabe qué pasos faltan, quién los hizo ni cuándo |
+| 1. Resuelta sin log de resolución | #16 | Su estado no coincide con el último log | Se crea el log que falta |
+| 2. El estado no coincide con el último log | #17 | Igual que el anterior | Se crea el log que falta si ese paso está permitido. En la #17 no lo está, así que va a revisión manual |
+| 3a. Log duplicado | #18 | Hay dos logs idénticos | Se borra la copia |
+| 3b. Log incoherente: un salto en el historial | #19 | Un log no empieza en el estado donde terminó el anterior | **No se puede solucionar.** Solo se avisa: no se sabe qué pasos faltan, quién los hizo ni cuándo |
 
 ```sh
 php artisan incidents:diagnose --dry-run   # solo informa, no escribe nada
@@ -161,17 +163,17 @@ php artisan incidents:diagnose             # aplica las reparaciones seguras
 
 El comando comprueba cinco invariantes, es decir, cinco condiciones que siempre deben cumplirse:
 
-1. **I1.** Toda incidencia tiene al menos un registro.
-2. **I2.** El estado actual de la incidencia es igual al `new_value` de su último registro de estado.
-3. **I3.** En una incidencia resuelta, ese último registro es el de su resolución.
-4. **I4.** No hay dos registros idénticos de la misma incidencia.
-5. **I5.** Cada registro de estado empieza en el estado donde terminó el anterior.
+1. **I1.** Toda incidencia tiene al menos un log.
+2. **I2.** El estado actual de la incidencia es igual al `new_value` de su último log de estado.
+3. **I3.** En una incidencia resuelta, ese último log es el de su resolución.
+4. **I4.** No hay dos logs idénticos de la misma incidencia.
+5. **I5.** Cada log de estado empieza en el estado donde terminó el anterior.
 
 ### Consultas
 
 Cada consulta busca lo contrario de una invariante; I2 e I3 comparten la misma. Son las que ejecuta `IncidentConsistencyService`, copiadas literalmente.
 
-#### I1: sin ningún registro
+#### I1: sin ningún log
 
 ```sql
 SELECT i.id, i.title
@@ -181,9 +183,9 @@ WHERE l.id IS NULL
 ORDER BY i.id
 ```
 
-El `LEFT JOIN` conserva todas las incidencias y deja `l.id` a `NULL` en las que no tienen registros. Crear una incidencia siempre escribe uno, así que su ausencia indica que se insertó o se borró algo fuera de la aplicación. Los datos de ejemplo no incluyen ningún caso.
+El `LEFT JOIN` conserva todas las incidencias y deja `l.id` a `NULL` en las que no tienen logs. Crear una incidencia siempre escribe uno, así que su ausencia indica que se insertó o se borró algo fuera de la aplicación. Los datos de ejemplo no incluyen ningún caso.
 
-#### I2 e I3: el estado no coincide con el último registro (#16 y #17)
+#### I2 e I3: el estado no coincide con el último log (#16 y #17)
 
 ```sql
 WITH ultimo AS (
@@ -210,17 +212,17 @@ WHERE NOT (i.status <=> u.new_value)
 ORDER BY i.id
 ```
 
-`ROW_NUMBER()` numera los registros de estado de cada incidencia del más reciente al más antiguo, y la consulta compara el primero con el estado actual. El estado y su registro se escriben en la misma transacción, así que siempre deberían coincidir.
+`ROW_NUMBER()` numera los logs de estado de cada incidencia del más reciente al más antiguo, y la consulta compara el primero con el estado actual. El estado y su log se escriben en la misma transacción, así que siempre deberían coincidir.
 
 Los casos primero y segundo comparten consulta porque son el mismo invariante: el primero es el segundo restringido a estado resuelto. Se reportan por separado porque son dos síntomas distintos para quien opera, pero detectarlos con una sola consulta evita que una misma incidencia aparezca dos veces y resuelve además el caso de la reapertura, en el que existe un log de resolución antiguo que una comprobación por existencia daría por válido.
 
 Tres detalles son deliberados:
 
 - **Se filtra por `action`, no por `new_value IS NOT NULL`.** Si una acción futura guardara otra cosa en esa columna, como el nombre de la persona asignada, una comprobación de nulos lo tomaría por un estado y daría un falso aviso.
-- **El desempate `id DESC` es necesario.** Dos registros pueden tener el mismo `created_at`, que solo llega al segundo. Sin el desempate, cualquiera de los dos podría salir como el último y el resultado no sería determinista.
-- **Se compara con `<=>` y no con `<>`.** Con `<>`, un registro de estado que hubiera perdido su `new_value` no aparecería nunca, porque comparar con `NULL` no da ni verdadero ni falso.
+- **El desempate `id DESC` es necesario.** Dos logs pueden tener el mismo `created_at`, que solo llega al segundo. Sin el desempate, cualquiera de los dos podría salir como el último y el resultado no sería determinista.
+- **Se compara con `<=>` y no con `<>`.** Con `<>`, un log de estado que hubiera perdido su `new_value` no aparecería nunca, porque comparar con `NULL` no da ni verdadero ni falso.
 
-#### I4: registros duplicados (#18)
+#### I4: logs duplicados (#18)
 
 ```sql
 SELECT incident_id, action, old_value, new_value, user_name, created_at,
@@ -235,14 +237,14 @@ HAVING COUNT(*) > 1
 ORDER BY conservar
 ```
 
-Agrupa los registros por todos sus campos salvo el `id`, y un grupo con más de una fila contiene copias. `conservar` es el registro original, el de menor `id`, y los demás sobran.
+Agrupa los logs por todos sus campos salvo el `id`, y un grupo con más de una fila contiene copias. `conservar` es el log original, el de menor `id`, y los demás sobran.
 
 **Dos precauciones, porque el resultado se usa para borrar.** Los `CAST(... AS BINARY)` evitan que «Ana» y «ana» cuenten como la misma persona, ya que la columna no distingue mayúsculas ni tildes. Se usa `JSON_ARRAYAGG` porque `GROUP_CONCAT` corta la lista a los 1024 bytes y podría dejar un `id` a medias.
 
 #### I5: salto en el historial (#19)
 
 ```sql
-WITH registros AS (
+WITH sin_copias AS (
     SELECT MIN(id) AS id, incident_id, old_value, new_value, created_at
     FROM incident_logs
     WHERE action IN ('created', 'status_changed', 'reopened')
@@ -256,52 +258,52 @@ cadena AS (
                PARTITION BY incident_id
                ORDER BY created_at, id
            ) AS estado_anterior
-    FROM registros
+    FROM sin_copias
 )
 SELECT incident_id,
-       id        AS registro,
+       id        AS log_id,
        old_value AS parte_de,
        estado_anterior
 FROM cadena
 WHERE NOT (old_value <=> estado_anterior)
-ORDER BY incident_id, registro
+ORDER BY incident_id, log_id
 ```
 
-`LAG()` coloca junto a cada registro el estado en el que terminó el anterior. Si no coincide con el estado del que parte, falta al menos un paso entre los dos. En la #19, el primer registro termina en `open` y el siguiente parte de `blocked`.
+`LAG()` coloca junto a cada log el estado en el que terminó el anterior. Si no coincide con el estado del que parte, falta al menos un paso entre los dos. En la #19, el primer log termina en `open` y el siguiente parte de `blocked`.
 
-Las consultas de I2 e I3 no ven este caso, porque solo miran el último registro, y en la #19 ese sí coincide con el estado actual.
+Las consultas de I2 e I3 no ven este caso, porque solo miran el último log, y en la #19 ese sí coincide con el estado actual.
 
 La primera parte de la consulta agrupa las copias exactas. Sin ella, un duplicado aparecería también aquí, porque parte del mismo estado que su original.
 
 ### Política de corrección
 
-| Incoherencia | Estrategia | Motivo |
+| Inconsistencia | Estrategia | Motivo |
 | --- | --- | --- |
-| I1: sin registros | Revisión manual | No queda ningún rastro a partir del cual reconstruir lo ocurrido |
-| I2 o I3: la incidencia se modificó después de su último registro y el paso que falta está permitido | Crear el registro que falta | Se conocen el estado de partida y el de llegada |
+| I1: sin logs | Revisión manual | No queda ningún rastro a partir del cual reconstruir lo ocurrido |
+| I2 o I3: la incidencia se modificó después de su último log y el paso que falta está permitido | Crear el log que falta | Se conocen el estado de partida y el de llegada |
 | I2 o I3: el paso que falta no está permitido | Revisión manual | Sería inventar una transición que el sistema nunca habría aceptado |
-| I2 o I3: la incidencia no se modificó después de su último registro | Revisión manual | Nada indica que falte un registro |
-| I2 o I3: el estado o el registro contienen un valor que no existe | Revisión manual | El propio valor es la incoherencia |
-| I4: registro duplicado | Eliminar la copia | Es idéntica a la que se conserva, así que no se pierde información |
+| I2 o I3: la incidencia no se modificó después de su último log | Revisión manual | Nada indica que falte un log |
+| I2 o I3: el estado o el log contienen un valor que no existe | Revisión manual | El propio valor es la inconsistencia |
+| I4: log duplicado | Eliminar la copia | Es idéntica a la que se conserva, así que no se pierde información |
 | I5: salto en el historial | Revisión manual | No se sabe cuántos pasos faltan, quién los hizo ni cuándo |
 
-**Por qué se puede reconstruir.** El cambio de estado y su registro se escriben en una sola transacción, así que no puede existir un registro sin su cambio. Si la incidencia se modificó después de su último registro, la única lectura coherente es que falta uno. Crearlo es la acción más segura y también la más probablemente correcta. Este razonamiento vale mientras la aplicación solo modifique una incidencia al cambiar su estado, como ahora.
+**Por qué se crea el log que falta.** Si la incidencia se modificó después de su último log y la transición está permitida, lo más probable es que falte ese log. No es seguro: el estado también pudo cambiarse por error. Por eso el log se crea marcado como reconstruido, para que cualquiera pueda revisarlo, y el estado de la incidencia no se toca. Este criterio vale mientras la aplicación solo modifique una incidencia al cambiar su estado, como ahora.
 
-La columna «Desfase (s)» del comando muestra los segundos entre el último registro y la última modificación de la incidencia. Es una pista para quien revisa, no el único criterio.
+La columna «Desfase (s)» del comando muestra los segundos entre el último log y la última modificación de la incidencia. Es una pista para quien revisa, no el único criterio.
 
-**Cómo queda marcado.** El registro creado lleva `reconstructed: true` y `source: incidents:diagnose` en `metadata`. Su fecha es la de la reparación, porque la del cambio real se desconoce. El `updated_at` de la incidencia se guarda en `metadata` como pista.
+**Cómo queda marcado.** El log creado lleva `reconstructed: true` y `source: incidents:diagnose` en `metadata`. Su fecha es la de la reparación, porque la del cambio real se desconoce. El `updated_at` de la incidencia se guarda en `metadata` como pista.
 
 ### Lo que no se corrige
 
-El comando **nunca modifica el estado de una incidencia**. Añadir un registro marcado no borra nada; cambiar el estado destruiría información sin dejar rastro.
+El comando **nunca modifica el estado de una incidencia**. Añadir un log marcado no borra nada; cambiar el estado destruiría información sin dejar rastro.
 
-Tampoco reconstruye un paso que la máquina de estados no permite. Es el caso de la #17, que pasó de `open` a `blocked`: ya no sería recuperar un registro perdido, sino inventar una transición.
+Tampoco reconstruye un paso que la máquina de estados no permite. Es el caso de la #17, que pasó de `open` a `blocked`: ya no sería recuperar un log perdido, sino inventar una transición.
 
-La reconstrucción solo es defendible cuando el hueco está al final de la cadena: ahí se conocen el estado de partida, el de llegada y la ventana temporal en que ocurrió. En un salto intermedio, como el de la #19, no se sabe cuántos pasos se perdieron, en qué orden, quién los hizo ni cuándo. Por eso no se reconstruye: el comando lo notifica para revisión manual y no lo corrige nunca. Un registro de auditoría con datos inventados es peor que uno con un hueco visible.
+La reconstrucción solo es defendible cuando el hueco está al final de la cadena: ahí se conocen el estado de partida, el de llegada y la ventana temporal en que ocurrió. En un salto intermedio, como el de la #19, no se sabe cuántos pasos se perdieron, en qué orden, quién los hizo ni cuándo. Por eso no se reconstruye: el comando lo notifica para revisión manual y no lo corrige nunca. Un log de auditoría con datos inventados es peor que uno con un hueco visible.
 
-**Reaperturas.** Si una incidencia resuelta se reabre y vuelve a constar como resuelta sin registro, el comando la detecta. Si su último registro es la reapertura (`open`), va a revisión manual, porque `open → resolved` no está permitido. Si después se registró el paso a revisión, se reconstruye la resolución.
+**Reaperturas.** Si una incidencia resuelta se reabre y vuelve a constar como resuelta sin log, el comando la detecta. Si su último log es la reapertura (`open`), va a revisión manual, porque `open → resolved` no está permitido. Si después se registró el paso a revisión, se reconstruye la resolución.
 
-**Alcance del diagnóstico.** Esta herramienta asume que las inconsistencias proceden de fallos del propio sistema —despliegues parciales, versiones anteriores sin transacción, limpiezas de datos mal ejecutadas— y no de manipulación directa de la base de datos. Frente a alguien con permiso de escritura sobre el motor, ninguna comprobación en la capa de aplicación ofrece garantías: se pueden escribir estados que ni siquiera existen en el enum, o eliminar el historial completo. La respuesta a ese escenario no es detectarlo a posteriori, sino restringir permisos.
+**Alcance del diagnóstico.** Está pensado para errores de mantenimiento, no para manipulaciones malintencionadas. Quien pueda escribir en la base de datos puede alterar una incidencia y sus logs de forma que todo parezca correcto, o borrar el historial completo. Eso no se resuelve con un diagnóstico, sino restringiendo permisos.
 
 ### La excepción a la inmutabilidad
 
@@ -312,27 +314,36 @@ Las tres estrategias que plantea el enunciado —crear logs, ajustar estados o m
 - Las detecciones son SQL directo para que la consulta documentada sea literalmente la que se ejecuta.
 - Las correcciones pasan por los modelos para que tengan las mismas protecciones que el resto de la aplicación.
 
-## Decisiones técnicas
+## Diferencias con el enunciado
 
-- **El enum es la única fuente de verdad.** `IncidentStatus` define las transiciones, las etiquetas y los colores. Los `match` no tienen rama `default`, así que un estado nuevo sin tratar falla de forma visible.
-- **Bloqueo de fila.** Dos peticiones simultáneas podrían leer el mismo estado, validarlo ambas y escribir registros contradictorios. `IncidentStatusService` vuelve a leer la incidencia con `lockForUpdate()` y comprueba la transición dentro de la transacción. La segunda petición espera, ve el estado ya cambiado y recibe un error en el formulario.
-- **Validación en dos niveles.** El formulario da un error claro en el campo. El servicio repite la comprobación para cualquier código que no pase por el formulario.
-- **`status` no admite asignación masiva.** Solo lo escribe el servicio, junto con su registro.
-- **Registros inmutables.** `incident_logs` no tiene `updated_at` y la aplicación nunca edita ni borra registros. La única excepción deliberada es la eliminación de duplicados exactos en el diagnóstico, que no pierde información y deja constancia en la consola.
-- **Blade en lugar de Inertia.** Son dos pantallas con formularios. Blade las resuelve sin una segunda aplicación en el cliente ni compilación.
-- **Bootstrap en lugar de Tailwind.** Aporta componentes, rejilla e iconos (Bootstrap Icons) desde un CDN, mientras que Tailwind necesita un paso de compilación para usarse bien en producción. Las versiones están fijadas y llevan hash de integridad. Los estilos propios están en `public/css/app.css`.
-- **Sin capa de repositorios.** Solo hay una fuente de datos y Eloquent ya cubre el acceso. Los filtros son *scopes* del modelo.
-- **Sin Node.** Se han eliminado `package.json`, `vite.config.js`, `.npmrc`, `resources/css` y `resources/js`, junto con los pasos de npm en `composer.json`.
+### El estado se cambia desde la ficha, no desde el listado
+
+- **Qué se pide:** una acción visible en la pantalla principal para cambiar el estado de una incidencia.
+- **Qué se ha hecho:** cada incidencia del listado lleva a su ficha, con el botón «Gestionar» en escritorio o pulsando la tarjeta en móvil, y el cambio se hace allí.
+- **Por qué:** el listado no muestra la descripción, los comentarios ni el historial de cambios. Por ejemplo, la incidencia #9 aparece como bloqueada y con un comentario, pero hay que abrirla para leer que el técnico no puede venir hasta el lunes. Desde el listado sería fácil darla por resuelta sin saberlo, y ese cambio quedaría firmado en un log que no se edita.
+- **Qué se pierde:** cambiar varias incidencias seguidas exige abrir cada una. Se ha preferido una decisión informada a una más rápida.
 
 ### Autenticación
 
-**Autenticación mínima de sesión.** El enunciado indica que la autenticación completa no es necesaria. Aun así he implementado un acceso de sesión mínimo, porque la trazabilidad es el núcleo de este ejercicio y un registro cuyo actor es un campo de texto editable no garantiza nada: cualquiera puede firmar una acción con el nombre de otra persona. Con sesión, el actor de cada log y de cada comentario se lee del usuario autenticado dentro del servicio, y no puede suministrarse desde la petición.
+**Autenticación mínima de sesión.** El enunciado indica que la autenticación completa no es necesaria. Aun así he implementado un acceso de sesión mínimo, porque la trazabilidad es el núcleo de este ejercicio y un log cuyo actor es un campo de texto editable no garantiza nada: cualquiera puede firmar una acción con el nombre de otra persona. Con sesión, el actor de cada log y de cada comentario se lee del usuario autenticado dentro del servicio, y no puede suministrarse desde la petición.
 
 Queda deliberadamente fuera: registro de usuarios, recuperación y cambio de contraseña, verificación por correo, edición de perfil, roles y permisos. Los usuarios se cargan desde el seeder y sus credenciales figuran en «Usuarios de prueba».
 
 `requester_name` sigue siendo un campo libre: el solicitante es quien reporta la incidencia y no tiene por qué ser el usuario que la gestiona. En cambio, `assigned_to` solo admite el nombre de un usuario existente o quedar sin asignar.
 
-Hay una excepción: los registros que reconstruye `incidents:diagnose` se firman como «Diagnóstico automático», porque el comando se ejecuta en la consola, sin sesión.
+Hay una excepción: los logs que reconstruye `incidents:diagnose` se firman como «Diagnóstico automático», porque el comando se ejecuta en la consola, sin sesión.
+
+## Decisiones técnicas
+
+- **El enum es la única fuente de verdad.** `IncidentStatus` define las transiciones, las etiquetas y los colores. Los `match` no tienen rama `default`, así que un estado nuevo sin tratar falla de forma visible.
+- **Bloqueo de fila.** Dos peticiones simultáneas podrían leer el mismo estado, validarlo ambas y escribir logs contradictorios. `IncidentStatusService` vuelve a leer la incidencia con `lockForUpdate()` y comprueba la transición dentro de la transacción. La segunda petición espera, ve el estado ya cambiado y recibe un error en el formulario.
+- **Validación en dos niveles.** El formulario da un error claro en el campo. El servicio repite la comprobación para cualquier código que no pase por el formulario.
+- **`status` no admite asignación masiva.** Solo lo escribe el servicio, junto con su log.
+- **Logs inmutables.** `incident_logs` no tiene `updated_at` y la aplicación nunca edita ni borra logs. La única excepción deliberada es la eliminación de duplicados exactos en el diagnóstico, que no pierde información y deja constancia en la consola.
+- **Blade en lugar de Inertia.** Son dos pantallas con formularios. Blade las resuelve sin una segunda aplicación en el cliente ni compilación.
+- **Bootstrap en lugar de Tailwind.** Aporta componentes, rejilla e iconos (Bootstrap Icons) desde un CDN, mientras que Tailwind necesita un paso de compilación para usarse bien en producción. Las versiones están fijadas y llevan hash de integridad. Los estilos propios están en `public/css/app.css`.
+- **Sin capa de repositorios.** Solo hay una fuente de datos y Eloquent ya cubre el acceso. Los filtros son *scopes* del modelo.
+- **Sin Node.** Se han eliminado `package.json`, `vite.config.js`, `.npmrc`, `resources/css` y `resources/js`, junto con los pasos de npm en `composer.json`.
 
 ### Limitaciones conocidas
 
@@ -341,7 +352,7 @@ Hay una excepción: los registros que reconstruye `incidents:diagnose` se firman
 Estas tres tienen una solución clara que no se ha implementado a propósito:
 
 - **Sin bloqueo optimista.** Si dos personas actúan una tras otra sobre la misma incidencia, ambos cambios se aplican siempre que las transiciones sean válidas. El historial sigue siendo correcto, pero la segunda persona no sabe que la incidencia cambió desde que la abrió. Se resolvería con una columna de versión o comprobando `updated_at` al enviar el formulario. No se ha hecho porque queda fuera del alcance del ejercicio y no afecta a la integridad de los datos.
-- **Registros inmutables solo en la aplicación.** Quien tenga acceso directo a MySQL puede modificar `incident_logs`. El siguiente paso sería un *trigger* que lo impida o un usuario de base de datos con permisos restringidos. No se ha hecho porque el ejercicio no exige que el historial resista el acceso directo por SQL, y complicaría la instalación.
+- **Logs inmutables solo en la aplicación.** Quien tenga acceso directo a MySQL puede modificar `incident_logs`. El siguiente paso sería un *trigger* que lo impida o un usuario de base de datos con permisos restringidos. No se ha hecho porque el ejercicio no exige que el historial resista el acceso directo por SQL, y complicaría la instalación.
 - **Sin paginación.** El listado carga todos los resultados. La solución es `paginate()`, pero el filtro rápido y sus contadores solo conocen las filas presentes en la página: pasarían a filtrar y contar solo esa página. Habría que calcular los contadores en el servidor y convertir el filtro rápido en una consulta. No se ha hecho porque con este volumen no aporta nada.
 
 ## Uso de IA

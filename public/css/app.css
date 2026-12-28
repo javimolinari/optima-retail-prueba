@@ -212,3 +212,8 @@ h2 { font-size: 1.125rem; }
     .incident-table :is(th, td) { padding-inline: .5rem; }
     .incident-table :is(th, td):first-child { padding-left: 1rem; }
 }
+
+/* Keeps most rows on one line; below this width there is no room for it. */
+@media (min-width: 1200px) {
+    .incident-table td[data-label="Creada"] { white-space: nowrap; }
+}

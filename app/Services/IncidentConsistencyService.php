@@ -124,7 +124,7 @@ class IncidentConsistencyService
      * reported here too: a copy starts where its original did, not where it ended.
      */
     private const string I5_BROKEN_CHAIN_SQL = <<<'SQL'
-        WITH registros AS (
+        WITH sin_copias AS (
             SELECT MIN(id) AS id, incident_id, old_value, new_value, created_at
             FROM incident_logs
             WHERE action IN ('created', 'status_changed', 'reopened')
@@ -138,15 +138,15 @@ class IncidentConsistencyService
                        PARTITION BY incident_id
                        ORDER BY created_at, id
                    ) AS estado_anterior
-            FROM registros
+            FROM sin_copias
         )
         SELECT incident_id,
-               id        AS registro,
+               id        AS log_id,
                old_value AS parte_de,
                estado_anterior
         FROM cadena
         WHERE NOT (old_value <=> estado_anterior)
-        ORDER BY incident_id, registro
+        ORDER BY incident_id, log_id
         SQL;
 
     /**
@@ -198,7 +198,7 @@ class IncidentConsistencyService
             'resolution' => self::MANUAL_REVIEW,
             'incident_id' => $row->id,
             'log' => null,
-            'detail' => 'No tiene ningún registro, ni siquiera el de creación',
+            'detail' => 'No tiene ningún log, ni siquiera el de creación',
             'lag' => null,
             'reason' => 'no queda ningún rastro a partir del cual reconstruir lo ocurrido.',
         ], DB::select(self::I1_NO_LOGS_SQL));
@@ -221,7 +221,7 @@ class IncidentConsistencyService
                 'resolution' => $reason === null ? self::RECONSTRUCT_LOG : self::MANUAL_REVIEW,
                 'incident_id' => $row->id,
                 'log' => null,
-                'detail' => "Estado actual: {$row->estado_actual}; último registro: ".($row->ultimo_log_estado ?? 'sin valor'),
+                'detail' => "Estado actual: {$row->estado_actual}; último log: ".($row->ultimo_log_estado ?? 'sin valor'),
                 'lag' => $row->desfase_segundos,
                 'reason' => $reason,
             ];
@@ -242,9 +242,9 @@ class IncidentConsistencyService
         $current = IncidentStatus::tryFrom($row->estado_actual);
 
         return match (true) {
-            $last === null, $current === null => 'el estado o su último registro contiene un valor que no existe en la aplicación.',
+            $last === null, $current === null => 'el estado o su último log contiene un valor que no existe en la aplicación.',
             ! $last->canTransitionTo($current) => "el paso de {$last->value} a {$current->value} no está permitido: reconstruirlo sería inventar una transición.",
-            $row->desfase_segundos === null, $row->desfase_segundos <= 0 => 'la incidencia no se modificó después de su último registro, así que nada indica que falte uno.',
+            $row->desfase_segundos === null, $row->desfase_segundos <= 0 => 'la incidencia no se modificó después de su último log, así que nada indica que falte uno.',
             default => null,
         };
     }
@@ -264,7 +264,7 @@ class IncidentConsistencyService
                 'resolution' => self::DELETE_DUPLICATE,
                 'incident_id' => $log->incident_id,
                 'log' => $log,
-                'detail' => "El registro #{$log->id} repite otro anterior idéntico",
+                'detail' => "El log #{$log->id} repite otro anterior idéntico",
                 'lag' => null,
                 'reason' => null,
             ];
@@ -286,10 +286,10 @@ class IncidentConsistencyService
             'resolution' => self::MANUAL_REVIEW,
             'incident_id' => $row->incident_id,
             'log' => null,
-            'detail' => "El registro #{$row->registro} parte de ".($row->parte_de ?? 'ningún estado')
+            'detail' => "El log #{$row->log_id} parte de ".($row->parte_de ?? 'ningún estado')
                 .'; el anterior termina en '.($row->estado_anterior ?? 'ningún estado'),
             'lag' => null,
-            'reason' => 'faltan registros en mitad del historial y no se sabe cuáles, ni quién hizo esos cambios, ni cuándo.',
+            'reason' => 'faltan logs en mitad del historial y no se sabe cuáles, ni quién hizo esos cambios, ni cuándo.',
         ], DB::select(self::I5_BROKEN_CHAIN_SQL));
     }
 

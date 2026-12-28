@@ -88,7 +88,7 @@
                                 </div>
                                 <div class="small text-secondary text-break">{{ $log->user_name }} · {{ $log->created_at->format('d/m/Y H:i:s') }}</div>
                                 @if ($log->metadata['reconstructed'] ?? false)
-                                    <div class="small text-danger-emphasis">Registro reconstruido por la herramienta de diagnóstico, no por una persona.</div>
+                                    <div class="small text-danger-emphasis">Log reconstruido por la herramienta de diagnóstico, no por una persona.</div>
                                 @endif
                             </li>
                         @empty

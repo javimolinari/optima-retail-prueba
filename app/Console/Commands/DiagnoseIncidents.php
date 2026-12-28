@@ -13,7 +13,7 @@ use Illuminate\Console\Command;
  * @phpstan-import-type Finding from IncidentConsistencyService
  */
 #[Signature('incidents:diagnose {--dry-run : Muestra lo que se cambiaría sin escribir nada}')]
-#[Description('Detecta incoherencias entre las incidencias y su historial, y repara solo las seguras')]
+#[Description('Detecta inconsistencias entre las incidencias y su historial, y repara solo las seguras')]
 class DiagnoseIncidents extends Command
 {
     public function handle(IncidentConsistencyService $service): int
@@ -26,7 +26,7 @@ class DiagnoseIncidents extends Command
         }
 
         if ($findings === []) {
-            $this->info('No se han encontrado incoherencias.');
+            $this->info('No se han encontrado inconsistencias.');
 
             return self::SUCCESS;
         }
@@ -89,18 +89,18 @@ class DiagnoseIncidents extends Command
         $log = $finding['log'];
 
         if ($log !== null) {
-            return "{$prefix}: eliminar registro duplicado. Incidencia #{$log->incident_id}, registro #{$log->id}, "
+            return "{$prefix}: eliminar log duplicado. Incidencia #{$log->incident_id}, log #{$log->id}, "
                 ."acción {$log->action}, fecha {$log->created_at->format('Y-m-d H:i:s')}";
         }
 
-        return "{$prefix}: reconstruir el registro que falta en la incidencia #{$finding['incident_id']}, "
+        return "{$prefix}: crear el log que falta en la incidencia #{$finding['incident_id']}, "
             .'marcado en metadata como escrito por el diagnóstico';
     }
 
     private function typeLabel(string $type): string
     {
         return match ($type) {
-            IncidentConsistencyService::I4_DUPLICATED_LOG => 'Registro duplicado',
+            IncidentConsistencyService::I4_DUPLICATED_LOG => 'Log duplicado',
             IncidentConsistencyService::I3_MISSING_RESOLUTION => 'Resuelta sin log de resolución',
             IncidentConsistencyService::I2_STATUS_MISMATCH => 'Estado que no coincide con su último log',
             IncidentConsistencyService::I1_NO_LOGS => 'Sin historial',
@@ -112,7 +112,7 @@ class DiagnoseIncidents extends Command
     {
         return match ($resolution) {
             IncidentConsistencyService::DELETE_DUPLICATE => 'Eliminar duplicado',
-            IncidentConsistencyService::RECONSTRUCT_LOG => 'Reconstruir registro',
+            IncidentConsistencyService::RECONSTRUCT_LOG => 'Crear log faltante',
             IncidentConsistencyService::MANUAL_REVIEW => 'Revisión manual',
         };
     }
