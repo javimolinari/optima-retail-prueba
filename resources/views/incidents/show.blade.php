@@ -6,7 +6,7 @@
     <a class="d-inline-block mb-3 touch-target" href="{{ route('incidents.index') }}"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver al listado</a>
 
     <div class="row g-4">
-        <div class="col-lg-7">
+        <div class="col-lg-8">
             <section class="surface p-4 mb-4">
                 <h1 class="text-break">#{{ $incident->id }} · {{ $incident->title }}</h1>
                 <div class="mb-3">
@@ -53,27 +53,9 @@
             </section>
         </div>
 
-        <div class="col-lg-5">
-            <section class="surface p-4 mb-4">
-                <h2 class="mb-3">Cambiar estado</h2>
-                <form id="status-form" method="POST" action="{{ route('incidents.status.update', $incident) }}" novalidate>
-                    @csrf
-                    @method('PATCH')
-                    <label class="form-label" for="new-status">Nuevo estado</label>
-                    <select id="new-status" name="status" autocomplete="off" @class(['form-select', 'is-invalid' => $errors->has('status')])>
-                        <option value="">{{ $incident->status->label() }} (estado actual)</option>
-                        @foreach ($incident->status->allowedTransitions() as $target)
-                            <option value="{{ $target->value }}" data-label="{{ $target->label() }}">
-                                {{ $target->label() }}{{ $incident->status->isReopening($target) ? ' (reabrir)' : '' }}
-                            </option>
-                        @endforeach
-                    </select>
-                    @error('status')<div class="invalid-feedback" role="alert">{{ $message }}</div>@enderror
-                    <noscript><button class="btn btn-primary mt-3" type="submit">Cambiar estado</button></noscript>
-                </form>
-            </section>
-
-            <section class="surface p-4">
+        {{-- Left sidebar on wide screens. On narrow ones it follows the incident details. --}}
+        <div class="col-lg-4 order-lg-first">
+            <section class="surface p-4 h-100">
                 <h2 class="mb-3"><i class="bi bi-clock-history me-2" aria-hidden="true"></i>Historial de cambios</h2>
                 <ol class="timeline">
                     @forelse ($incident->logs as $log)
@@ -106,26 +88,52 @@
                     @endforelse
                 </ol>
                 <p class="small text-secondary mt-3 mb-0">Horas en {{ config('app.timezone') }}.</p>
+                <button class="btn btn-primary mt-3" type="button" data-bs-toggle="modal" data-bs-target="#status-modal">Cambiar estado</button>
+                @error('status')<div class="text-danger small mt-2" role="alert">{{ $message }}</div>@enderror
             </section>
         </div>
     </div>
 
-    <div class="modal fade" id="status-modal" tabindex="-1" aria-labelledby="status-modal-title" aria-describedby="status-modal-text" aria-hidden="true">
+    <div class="modal fade" id="status-modal" tabindex="-1" aria-labelledby="status-modal-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
+            <form class="modal-content" method="POST" action="{{ route('incidents.status.update', $incident) }}" novalidate>
+                @csrf
+                @method('PATCH')
                 <div class="modal-header">
-                    <h2 class="modal-title" id="status-modal-title">Confirmar cambio de estado</h2>
+                    <h2 class="modal-title" id="status-modal-title">Cambiar estado</h2>
                     <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
-                <div class="modal-body" id="status-modal-text">
-                    La incidencia #{{ $incident->id }} pasará de «{{ $incident->status->label() }}» a
-                    <strong>«<span id="status-modal-target"></span>»</strong>. El cambio quedará en el historial.
+
+                <div id="status-step-choose">
+                    <div class="modal-body">
+                        <label class="form-label" for="new-status">Nuevo estado</label>
+                        <select class="form-select" id="new-status" name="status" autocomplete="off" aria-describedby="new-status-error">
+                            <option value="">Selecciona…</option>
+                            @foreach ($incident->status->allowedTransitions() as $target)
+                                <option value="{{ $target->value }}" data-label="{{ $target->label() }}">
+                                    {{ $target->label() }}{{ $incident->status->isReopening($target) ? ' (reabrir)' : '' }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <div class="invalid-feedback" id="new-status-error">Selecciona el nuevo estado.</div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Salir</button>
+                        <button class="btn btn-primary" type="button" id="status-save">Guardar</button>
+                    </div>
                 </div>
-                <div class="modal-footer">
-                    <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button>
-                    <button class="btn btn-primary" type="submit" form="status-form" id="status-modal-confirm">Cambiar estado</button>
+
+                <div class="d-none" id="status-step-confirm">
+                    <div class="modal-body" id="status-confirm-text">
+                        ¿Seguro? La incidencia #{{ $incident->id }} pasará de «{{ $incident->status->label() }}» a
+                        <strong>«<span id="status-modal-target"></span>»</strong> y el cambio quedará en el historial.
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-outline-secondary" type="button" id="status-back">Volver</button>
+                        <button class="btn btn-primary" type="submit" id="status-confirm" aria-describedby="status-confirm-text">Confirmar</button>
+                    </div>
                 </div>
-            </div>
+            </form>
         </div>
     </div>
 @endsection

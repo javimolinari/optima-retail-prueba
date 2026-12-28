@@ -59,34 +59,45 @@
     emptyMessage.addEventListener('click', onQuickFilterClick);
 })();
 
-// Incident detail: confirm a status change before submitting it.
+// Incident detail: choose a status in the modal, then confirm it.
 (() => {
-    const select = document.getElementById('new-status');
     const modalElement = document.getElementById('status-modal');
 
-    if (!select || !modalElement) {
+    if (!modalElement) {
         return;
     }
 
-    const modal = new bootstrap.Modal(modalElement);
+    const select = document.getElementById('new-status');
+    const confirmButton = document.getElementById('status-confirm');
 
-    // Choosing a status only asks for confirmation; the modal submits the form.
-    select.addEventListener('change', () => {
+    function showStep(confirming) {
+        document.getElementById('status-step-choose').classList.toggle('d-none', confirming);
+        document.getElementById('status-step-confirm').classList.toggle('d-none', !confirming);
+        (confirming ? confirmButton : select).focus();
+    }
+
+    // "Guardar" only asks for confirmation; "Confirmar" submits the form.
+    document.getElementById('status-save').addEventListener('click', () => {
+        select.classList.toggle('is-invalid', select.value === '');
+
         if (select.value === '') {
+            select.focus();
             return;
         }
 
         document.getElementById('status-modal-target').textContent = select.selectedOptions[0].dataset.label;
-        modal.show();
+        showStep(true);
     });
 
-    modalElement.addEventListener('shown.bs.modal', () => {
-        document.getElementById('status-modal-confirm').focus();
-    });
+    document.getElementById('status-back').addEventListener('click', () => showStep(false));
+    select.addEventListener('change', () => select.classList.remove('is-invalid'));
 
-    // Cancelled by button, Escape or a click outside: back to the current status.
-    modalElement.addEventListener('hidden.bs.modal', () => {
+    // Start clean every time it opens, whatever was left half done before.
+    modalElement.addEventListener('show.bs.modal', () => {
         select.value = '';
-        select.focus();
+        select.classList.remove('is-invalid');
+        showStep(false);
     });
+
+    modalElement.addEventListener('shown.bs.modal', () => select.focus());
 })();
