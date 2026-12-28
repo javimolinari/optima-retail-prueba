@@ -205,7 +205,7 @@ Una incidencia sin ningún registro también es una anomalía, porque la creaci�
 - **`status` no admite asignación masiva.** Solo lo escribe el servicio, junto con su registro.
 - **Registros inmutables.** `incident_logs` no tiene `updated_at` y la aplicación nunca edita ni borra registros. La única excepción deliberada es la eliminación de duplicados exactos en el diagnóstico, que no pierde información y deja constancia en la consola.
 - **Blade en lugar de Inertia.** Son dos pantallas con formularios. Blade las resuelve sin una segunda aplicación en el cliente ni compilación.
-- **Bootstrap en lugar de Tailwind.** Aporta componentes y rejilla desde un CDN, mientras que Tailwind necesita un paso de compilación para usarse bien en producción. La versión está fijada y lleva hash de integridad.
+- **Bootstrap en lugar de Tailwind.** Aporta componentes, rejilla e iconos (Bootstrap Icons) desde un CDN, mientras que Tailwind necesita un paso de compilación para usarse bien en producción. Las versiones están fijadas y llevan hash de integridad. Los estilos propios están en `public/css/app.css`.
 - **Sin capa de repositorios.** Solo hay una fuente de datos y Eloquent ya cubre el acceso. Los filtros son *scopes* del modelo.
 - **Sin Node.** Se han eliminado `package.json`, `vite.config.js`, `.npmrc`, `resources/css` y `resources/js`, junto con los pasos de npm en `composer.json`.
 

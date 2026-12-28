@@ -78,7 +78,7 @@ El índice `(status, priority)` no sirve para filtrar solo por prioridad, porque
 | --- | --- |
 | Asignación masiva | Todos los modelos definen una lista de campos permitidos. `status` no está en la de `Incident`. |
 | Escape en Blade | No hay ningún `{!! !!}`. El JavaScript solo escribe con `textContent`. |
-| CSRF | Los tres formularios POST incluyen `@csrf`. El único formulario sin él es el buscador, que es GET. |
+| CSRF | Los cinco formularios POST, incluidos los de inicio y cierre de sesión, llevan `@csrf`. El único formulario sin él es el buscador, que es GET. |
 | SQL | No hay `DB::raw()`. Los dos fragmentos SQL literales, en `IncidentConsistencyService`, son constantes sin datos del usuario. |
 | `.env` | Ignorado por git y ausente de todo el historial. `.env.example` tiene vacías la clave de la aplicación y la contraseña de la base de datos. |
 | Claves foráneas | Presentes en el esquema creado, con `ON DELETE CASCADE`. MySQL rechaza un registro sin incidencia. |
@@ -87,11 +87,47 @@ El índice `(status, priority)` no sirve para filtrar solo por prioridad, porque
 
 ## Limitaciones conocidas
 
-- **Sin autenticación.** Cualquiera puede escribir cualquier nombre. El historial recoge lo declarado, no una identidad comprobada.
 - **Precisión de un segundo.** Dos cambios idénticos y legítimos en el mismo segundo se tomarían por duplicados. Para repetir un cambio hay que recorrer antes otros estados, así que es improbable en un uso normal.
 - **Inmutabilidad solo en la aplicación.** Ningún mecanismo de la base de datos impide editar `incident_logs`.
 
 El bloqueo optimista y la paginación se explican en el [README principal](../README.md#limitaciones-conocidas).
+
+## Tercera fase: acceso, adaptación a móvil y aspecto
+
+Las comprobaciones de las secciones anteriores se hicieron antes de exigir inicio de sesión. Después se repitieron las dos peticiones simultáneas, con dos usuarios distintos, el número de consultas, el diagnóstico en modo simulación y el recorrido completo en Chrome.
+
+### Acceso
+
+| Prueba | Resultado observado |
+| --- | --- |
+| Entrar sin sesión en el listado, una ficha o cualquier acción de escritura | Redirección a `/login`, sin guardar nada |
+| Enviar `actor_name`, `user_name` y `author_name` falsos al crear, cambiar de estado y comentar | Se ignoran: queda registrado el usuario de la sesión |
+| Contraseña incorrecta y correo inexistente | El mismo mensaje en ambos casos. La contraseña no vuelve al formulario |
+| Seis intentos fallidos seguidos | El sexto se bloquea durante un minuto, con un mensaje en español |
+| Abrir una ficha sin sesión y después entrar | Vuelve a esa ficha |
+| Reutilizar la cookie anterior tras cerrar sesión | Redirección a `/login` |
+| Romper el código a propósito: quitar el *middleware* `auth` y leer el actor de la petición | Falla el test correspondiente en cada caso |
+
+### Adaptación a móvil
+
+**Causa del problema.** El límite era `max-width: 767.98px`. A 768 px exactos, el ancho de una tableta en vertical, no se aplicaba y se veía la tabla completa comprimida. Ahora el CSS y la rejilla cambian juntos por debajo de 992 px.
+
+Se midió con la emulación de dispositivos de Chrome, controlada por un script:
+
+| Ancho | Listado | Contadores | Buscador | Controles de menos de 44 px |
+| --- | --- | --- | --- | --- |
+| 375 px | Tarjetas | 2 filas | Apilado | Ninguno |
+| 414 px | Tarjetas | 2 filas | Apilado | Ninguno |
+| 768 px | Tarjetas | 2 filas | Apilado | Ninguno |
+| 1024 px | Tabla, con textos en dos líneas | 1 fila | 1 fila | Sí, de 38 px |
+| 1440 px | Tabla, una línea por fila | 1 fila | 1 fila | Sí, de 38 px |
+
+No hay desplazamiento horizontal en ningún ancho, ni en el listado, la ficha, el listado vacío o la página 404. El acceso se comprobó a 375 y 1440 px.
+
+### Accesibilidad
+
+- El contraste mínimo medido es 4,5:1, en la etiqueta «Abierta». El gris de los textos secundarios daba 4,29:1 sobre el fondo nuevo y se oscureció.
+- Todos los campos tienen etiqueta. Al recorrer el listado con el tabulador, el foco siempre se ve.
 
 ## Cambios posteriores a la primera verificación
 

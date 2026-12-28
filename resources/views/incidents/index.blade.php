@@ -4,17 +4,17 @@
 
 @section('content')
     <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-        <h1 class="h3 mb-0">Incidencias</h1>
+        <h1 class="mb-0">Incidencias</h1>
         <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#new-incident"
                 aria-expanded="{{ $errors->any() ? 'true' : 'false' }}" aria-controls="new-incident">
-            Nueva incidencia
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>Nueva incidencia
         </button>
     </div>
 
     <section id="new-incident" @class(['collapse', 'show' => $errors->any()])>
-        <form class="card card-body mb-4" method="POST" action="{{ route('incidents.store') }}" novalidate>
+        <form class="surface p-4 mb-4" method="POST" action="{{ route('incidents.store') }}" novalidate>
             @csrf
-            <h2 class="h5">Nueva incidencia</h2>
+            <h2>Nueva incidencia</h2>
             <div class="row g-3">
                 <div class="col-lg-8">
                     <label class="form-label" for="title">Título</label>
@@ -57,8 +57,8 @@
         </form>
     </section>
 
-    <form class="card card-body mb-3" method="GET" action="{{ route('incidents.index') }}">
-        <h2 class="h6">Buscar en todas las incidencias</h2>
+    <form class="mb-4" method="GET" action="{{ route('incidents.index') }}">
+        <h2>Buscar en todas las incidencias</h2>
         <div class="row g-2 align-items-end">
             <div class="col-lg-5">
                 <label class="form-label small" for="q">Texto</label>
@@ -84,23 +84,19 @@
                 </select>
             </div>
             <div class="col-lg-3 d-grid d-lg-flex gap-2">
-                <button class="btn btn-dark flex-fill" type="submit">Buscar</button>
+                <button class="btn btn-outline-dark flex-fill" type="submit"><i class="bi bi-search" aria-hidden="true"></i>Buscar</button>
                 <a class="btn btn-outline-secondary" href="{{ route('incidents.index') }}">Limpiar</a>
             </div>
         </div>
     </form>
 
-    <section class="card card-body mb-3" aria-label="Resultados por estado">
-        <div class="row g-2 mb-3 text-center">
+    <section class="mb-3" aria-label="Resultados por estado">
+        <div class="row g-2 mb-3">
             @foreach (App\Enums\IncidentStatus::cases() as $status)
                 <div class="col-6 col-lg-3">
-                    <div class="border rounded p-2 h-100">
-                        <div class="fs-4 fw-semibold lh-1 mb-1">
-                            <span data-counter="{{ $status->value }}">{{ $statusCounts->get($status->value, 0) }}</span>
-                            <span class="fs-6 fw-normal text-secondary d-none" data-counter-total>de {{ $statusCounts->get($status->value, 0) }}</span>
-                        </div>
-                        <x-status-badge :status="$status" />
-                    </div>
+                    <span class="count" data-counter="{{ $status->value }}">{{ $statusCounts->get($status->value, 0) }}</span>
+                    <span class="text-secondary d-none" data-counter-total>de {{ $statusCounts->get($status->value, 0) }}</span>
+                    <x-status-badge class="align-text-bottom" :status="$status" />
                 </div>
             @endforeach
         </div>
@@ -114,9 +110,14 @@
     </section>
 
     @if ($incidents->isEmpty())
-        <p class="alert alert-light border">No hay incidencias que coincidan con la búsqueda.</p>
+        <div class="surface text-center p-5">
+            <i class="bi bi-inbox fs-1 text-secondary" aria-hidden="true"></i>
+            <h2>No hay incidencias que coincidan con la búsqueda</h2>
+            <p class="text-secondary">Prueba con otro texto o quita algún filtro.</p>
+            <a class="btn btn-primary" href="{{ route('incidents.index') }}">Ver todas las incidencias</a>
+        </div>
     @else
-        <table class="table table-hover align-middle bg-body incident-table">
+        <table class="table table-hover align-middle surface overflow-hidden incident-table">
             <thead>
                 <tr>
                     <th scope="col">Incidencia</th>
@@ -132,7 +133,7 @@
                 @foreach ($incidents as $incident)
                     <tr data-status="{{ $incident->status->value }}">
                         <td class="incident-title text-break">
-                            <span class="text-secondary">#{{ $incident->id }}</span>
+                            <span class="text-secondary text-nowrap">#{{ $incident->id }}</span>
                             <a class="fw-semibold touch-target" href="{{ route('incidents.show', $incident) }}">{{ $incident->title }}</a>
                         </td>
                         <td data-label="Estado"><x-status-badge :status="$incident->status" /></td>
@@ -145,7 +146,11 @@
                 @endforeach
             </tbody>
         </table>
-        <p class="alert alert-light border d-none" id="quick-filter-empty">Ninguno de estos resultados tiene el estado seleccionado.</p>
-        <p class="small text-secondary">Horas en {{ config('app.timezone') }}.</p>
+        <div class="surface text-center p-5 mb-3 d-none" id="quick-filter-empty">
+            <i class="bi bi-inbox fs-1 text-secondary" aria-hidden="true"></i>
+            <h2>Ninguno de estos resultados tiene ese estado</h2>
+            <button class="btn btn-primary" type="button" data-quick-status="">Mostrar todos los resultados</button>
+        </div>
+        <p class="small text-secondary mt-3">Horas en {{ config('app.timezone') }}.</p>
     @endif
 @endsection

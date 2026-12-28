@@ -3,12 +3,12 @@
 @section('title', "Incidencia #{$incident->id}")
 
 @section('content')
-    <a class="d-inline-block mb-3 touch-target" href="{{ route('incidents.index') }}">← Volver al listado</a>
+    <a class="d-inline-block mb-3 touch-target" href="{{ route('incidents.index') }}"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver al listado</a>
 
     <div class="row g-4">
         <div class="col-lg-7">
-            <section class="card card-body mb-4">
-                <h1 class="h4 text-break">#{{ $incident->id }} · {{ $incident->title }}</h1>
+            <section class="surface p-4 mb-4">
+                <h1 class="text-break">#{{ $incident->id }} · {{ $incident->title }}</h1>
                 <div class="mb-3">
                     <x-status-badge :status="$incident->status" />
                     <x-priority-badge :priority="$incident->priority" />
@@ -26,8 +26,8 @@
                 </dl>
             </section>
 
-            <section class="card card-body">
-                <h2 class="h5">Comentarios ({{ $incident->comments->count() }})</h2>
+            <section class="p-4">
+                <h2><i class="bi bi-chat-left-text me-2" aria-hidden="true"></i>Comentarios ({{ $incident->comments->count() }})</h2>
                 @forelse ($incident->comments as $comment)
                     <article class="border-bottom py-2">
                         <div class="small text-secondary text-break">
@@ -54,8 +54,8 @@
         </div>
 
         <div class="col-lg-5">
-            <section class="card card-body mb-4">
-                <h2 class="h5">Cambiar estado</h2>
+            <section class="surface p-4 mb-4">
+                <h2 class="mb-3">Cambiar estado</h2>
                 <form id="status-form" method="POST" action="{{ route('incidents.status.update', $incident) }}" novalidate>
                     @csrf
                     @method('PATCH')
@@ -71,11 +71,11 @@
                 </form>
             </section>
 
-            <section class="card card-body">
-                <h2 class="h5">Historial de cambios</h2>
-                <ol class="list-unstyled mb-0">
+            <section class="p-4">
+                <h2 class="mb-3"><i class="bi bi-clock-history me-2" aria-hidden="true"></i>Historial de cambios</h2>
+                <ol class="timeline">
                     @forelse ($incident->logs as $log)
-                        <li class="border-bottom py-2">
+                        <li>
                             <div class="fw-semibold">
                                 {{ match ($log->action) {
                                     'created' => 'Incidencia creada',
@@ -103,7 +103,7 @@
                         <li class="text-secondary">Esta incidencia no tiene historial. Es una anomalía: ejecuta el diagnóstico.</li>
                     @endforelse
                 </ol>
-                <p class="small text-secondary mt-2 mb-0">Horas en {{ config('app.timezone') }}.</p>
+                <p class="small text-secondary mt-3 mb-0">Horas en {{ config('app.timezone') }}.</p>
             </section>
         </div>
     </div>

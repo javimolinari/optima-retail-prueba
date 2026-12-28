@@ -1,3 +1,3 @@
 @props(['status'])
 
-<span {{ $attributes->class(['badge', $status->badgeClass()]) }}>{{ $status->label() }}</span>
+<span {{ $attributes->class(['badge rounded-pill', $status->badgeClass()]) }}>{{ $status->label() }}</span>
