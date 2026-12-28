@@ -16,13 +16,13 @@
             @csrf
             <h2 class="h5">Nueva incidencia</h2>
             <div class="row g-3">
-                <div class="col-md-8">
+                <div class="col-lg-8">
                     <label class="form-label" for="title">Título</label>
                     <input id="title" name="title" maxlength="160" value="{{ old('title') }}"
                            @class(['form-control', 'is-invalid' => $errors->has('title')])>
                     @error('title')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
-                <div class="col-md-4">
+                <div class="col-lg-4">
                     <label class="form-label" for="new-priority">Prioridad</label>
                     <select id="new-priority" name="priority" @class(['form-select', 'is-invalid' => $errors->has('priority')])>
                         <option value="">Selecciona…</option>
@@ -38,13 +38,13 @@
                               @class(['form-control', 'is-invalid' => $errors->has('description')])>{{ old('description') }}</textarea>
                     @error('description')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
-                <div class="col-md-4">
+                <div class="col-lg-4">
                     <label class="form-label" for="requester_name">Solicitante</label>
                     <input id="requester_name" name="requester_name" maxlength="120" value="{{ old('requester_name') }}"
                            @class(['form-control', 'is-invalid' => $errors->has('requester_name')])>
                     @error('requester_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
-                <div class="col-md-4">
+                <div class="col-lg-4">
                     <label class="form-label" for="assigned_to">Asignada a <span class="text-secondary">(opcional)</span></label>
                     <input id="assigned_to" name="assigned_to" maxlength="120" value="{{ old('assigned_to') }}"
                            @class(['form-control', 'is-invalid' => $errors->has('assigned_to')])>
@@ -60,12 +60,12 @@
     <form class="card card-body mb-3" method="GET" action="{{ route('incidents.index') }}">
         <h2 class="h6">Buscar en todas las incidencias</h2>
         <div class="row g-2 align-items-end">
-            <div class="col-md-5">
+            <div class="col-lg-5">
                 <label class="form-label small" for="q">Texto</label>
                 <input class="form-control" type="search" id="q" name="q" value="{{ $filters['q'] }}"
                        placeholder="Título, descripción, solicitante o asignado">
             </div>
-            <div class="col-6 col-md-2">
+            <div class="col-lg-2">
                 <label class="form-label small" for="filter-status">Estado</label>
                 <select class="form-select" id="filter-status" name="status">
                     <option value="">Todos</option>
@@ -74,7 +74,7 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-6 col-md-2">
+            <div class="col-lg-2">
                 <label class="form-label small" for="filter-priority">Prioridad</label>
                 <select class="form-select" id="filter-priority" name="priority">
                     <option value="">Todas</option>
@@ -83,7 +83,7 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-3 d-flex gap-2">
+            <div class="col-lg-3 d-grid d-lg-flex gap-2">
                 <button class="btn btn-dark flex-fill" type="submit">Buscar</button>
                 <a class="btn btn-outline-secondary" href="{{ route('incidents.index') }}">Limpiar</a>
             </div>
@@ -93,7 +93,7 @@
     <section class="card card-body mb-3" aria-label="Resultados por estado">
         <div class="row g-2 mb-3 text-center">
             @foreach (App\Enums\IncidentStatus::cases() as $status)
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-lg-3">
                     <div class="border rounded p-2 h-100">
                         <div class="fs-4 fw-semibold lh-1 mb-1">
                             <span data-counter="{{ $status->value }}">{{ $statusCounts->get($status->value, 0) }}</span>
@@ -106,9 +106,9 @@
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2" id="quick-filter" role="group" aria-label="Filtro rápido por estado">
             <span class="small text-secondary">Filtro rápido sobre estos {{ $incidents->count() }} resultados:</span>
-            <button class="btn btn-sm btn-outline-dark active" type="button" data-quick-status="" aria-pressed="true">Todas</button>
+            <button class="btn btn-outline-dark active" type="button" data-quick-status="" aria-pressed="true">Todas</button>
             @foreach (App\Enums\IncidentStatus::cases() as $status)
-                <button class="btn btn-sm btn-outline-dark" type="button" data-quick-status="{{ $status->value }}" aria-pressed="false">{{ $status->label() }}</button>
+                <button class="btn btn-outline-dark" type="button" data-quick-status="{{ $status->value }}" aria-pressed="false">{{ $status->label() }}</button>
             @endforeach
         </div>
     </section>
@@ -133,7 +133,7 @@
                     <tr data-status="{{ $incident->status->value }}">
                         <td class="incident-title text-break">
                             <span class="text-secondary">#{{ $incident->id }}</span>
-                            <a class="fw-semibold" href="{{ route('incidents.show', $incident) }}">{{ $incident->title }}</a>
+                            <a class="fw-semibold touch-target" href="{{ route('incidents.show', $incident) }}">{{ $incident->title }}</a>
                         </td>
                         <td data-label="Estado"><x-status-badge :status="$incident->status" /></td>
                         <td data-label="Prioridad"><x-priority-badge :priority="$incident->priority" /></td>

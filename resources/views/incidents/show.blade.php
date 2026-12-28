@@ -3,7 +3,7 @@
 @section('title', "Incidencia #{$incident->id}")
 
 @section('content')
-    <a class="d-inline-block mb-3" href="{{ route('incidents.index') }}">← Volver al listado</a>
+    <a class="d-inline-block mb-3 touch-target" href="{{ route('incidents.index') }}">← Volver al listado</a>
 
     <div class="row g-4">
         <div class="col-lg-7">

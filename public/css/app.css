@@ -1,0 +1,32 @@
+.user-text { white-space: pre-line; overflow-wrap: anywhere; }
+
+/*
+ * Compact layout, up to Bootstrap's lg breakpoint. It must use the same limit
+ * as the col-lg-* classes in the views so that both switch together. The md
+ * breakpoint is not enough: it already excludes 768px tablets.
+ */
+@media (max-width: 991.98px) {
+    .btn, .form-control, .form-select, .touch-target { min-height: 44px; }
+    .touch-target { display: inline-flex; align-items: center; }
+
+    /* Each table row becomes a card of label/value pairs. */
+    .incident-table, .incident-table tbody, .incident-table tr { display: block; }
+    .incident-table thead { display: none; }
+    .incident-table tr {
+        margin-bottom: .75rem;
+        padding: .5rem .25rem;
+        border: 1px solid var(--bs-border-color);
+        border-radius: var(--bs-border-radius);
+    }
+    .incident-table td {
+        display: grid;
+        grid-template-columns: 7.5rem 1fr;
+        justify-items: start;
+        padding: .25rem .75rem;
+        border: 0;
+        overflow-wrap: anywhere;
+    }
+    .incident-table td::before { content: attr(data-label); color: var(--bs-secondary-color); }
+    .incident-table td.incident-title { display: block; }
+    .incident-table td.incident-title::before { content: none; }
+}
