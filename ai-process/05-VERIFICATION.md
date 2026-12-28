@@ -79,7 +79,7 @@ El índice `(status, priority)` no sirve para filtrar solo por prioridad, porque
 | Asignación masiva | Todos los modelos definen una lista de campos permitidos. `status` no está en la de `Incident`. |
 | Escape en Blade | No hay ningún `{!! !!}`. El JavaScript solo escribe con `textContent`. |
 | CSRF | Los cinco formularios POST, incluidos los de inicio y cierre de sesión, llevan `@csrf`. El único formulario sin él es el buscador, que es GET. |
-| SQL | No hay `DB::raw()`. Las tres consultas SQL literales, en `IncidentConsistencyService`, son constantes sin datos del usuario. |
+| SQL | No hay `DB::raw()`. Las consultas SQL literales, en `IncidentConsistencyService`, son constantes sin datos del usuario. |
 | `.env` | Ignorado por git y ausente de todo el historial. `.env.example` tiene vacías la clave de la aplicación y la contraseña de la base de datos. |
 | Claves foráneas | Presentes en el esquema creado, con `ON DELETE CASCADE`. MySQL rechaza un registro sin incidencia. |
 | Secretos y rutas locales | Ninguno en los archivos actuales. |
@@ -220,3 +220,17 @@ Se clonó `main` en una carpeta vacía y se siguió el README, con `incidencias_
 **Dependencias actualizadas.** Los avisos afectaban a `egulias/email-validator` (dos, de gravedad alta) y a `league/commonmark` (uno, media). El primero valida el correo en el formulario de acceso; el segundo no lo usa el código de la aplicación. Se actualizaron a 4.0.7 y 2.12.0. Después, `composer audit` no encuentra avisos y los tests pasan.
 
 La revisión completa de [04-PRE-DELIVERY-CHECK.md](04-PRE-DELIVERY-CHECK.md), en una sesión nueva, no consta como realizada.
+
+## Saltos en el historial
+
+El README decía que el diagnóstico notificaba los saltos intermedios, pero no era cierto. Se comprobó con un historial que pasaba de `open` a un registro que partía de `blocked`: no aparecía ningún aviso. Se añadió la invariante I5 y un ejemplo en los datos, la #19. Las cifras de las secciones anteriores son de antes de este cambio, con 18 incidencias.
+
+| Prueba | Resultado observado |
+| --- | --- |
+| Simulación con datos recién sembrados | Cuatro hallazgos: #16, #17, #18 y #19 |
+| Dos simulaciones seguidas | Salida idéntica, mismas filas (19, 45 y 10) y mismo `CHECKSUM TABLE` |
+| Diagnóstico real y nueva simulación | Quedan la #17 y la #19, para revisión manual |
+| Historial con dos saltos, sin registro de creación o con un `old_value` perdido | Un aviso por cada salto, siempre para revisión manual |
+| Historial correcto con reapertura, o con todos los registros en el mismo segundo | Ningún aviso |
+| Registro duplicado en mitad del historial | Aparece solo como duplicado, no como salto |
+| SQL del README frente al código | Las cuatro consultas son idénticas |

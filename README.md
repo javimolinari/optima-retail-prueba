@@ -82,10 +82,10 @@ Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se
 
 ### Ejercicio 1: interfaz
 
-1. Abre <http://localhost:8000/incidents>. Verás los contadores por estado, el buscador y 18 incidencias.
+1. Abre <http://localhost:8000/incidents>. Verás los contadores por estado, el buscador y 19 incidencias.
 2. Abre las herramientas de desarrollo del navegador y elige un ancho de 768 px o menos. Cada fila de la tabla pasa a ser una tarjeta, que se abre pulsando su cabecera; en escritorio se usa el botón **Ver**. Al abrir una incidencia aparece una botonera inferior con **Volver** y dos flechas, que recorren las incidencias en el orden del listado y respetan la búsqueda.
 3. Pulsa **Nueva incidencia** y después **Crear incidencia** sin rellenar nada. Aparece un error en cada campo obligatorio.
-4. Rellena título, prioridad y solicitante, y créala. Se abre la ficha #19, con «Incidencia creada» en el historial, a nombre de Lucía Ferrer.
+4. Rellena título, prioridad y solicitante, y créala. Se abre la ficha #20, con «Incidencia creada» en el historial, a nombre de Lucía Ferrer.
 5. Añade un comentario. También queda firmado por Lucía Ferrer, sin pedir ningún nombre.
 
 ### Ejercicio 2: base de datos y modelo de datos
@@ -120,14 +120,16 @@ Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se
    php artisan incidents:diagnose --dry-run
    ```
 
-   Muestra tres hallazgos: #16, #17 y #18.
+   Muestra cuatro hallazgos: #16, #17, #18 y #19.
 2. Aplica las reparaciones seguras:
 
    ```sh
    php artisan incidents:diagnose
    ```
 
-3. Repite la simulación. Solo queda la #17, pendiente de revisión manual: su último registro dice `open` y su estado es `blocked`, un paso que no está permitido.
+3. Repite la simulación. Quedan dos, pendientes de revisión manual:
+   - **#17:** su último registro dice `open` y su estado es `blocked`, un paso que no está permitido.
+   - **#19:** a su historial le faltan registros intermedios.
 4. Abre <http://localhost:8000/incidents/16>. El registro reconstruido indica que lo escribió la herramienta y no una persona.
 
 ## Estados y transiciones
@@ -141,7 +143,14 @@ Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se
 
 ## Ejercicio 5: diagnóstico de incoherencias
 
-`InconsistentDataSeeder` crea 15 incidencias coherentes y tres con un problema deliberado: #16, #17 y #18. `incidents:diagnose` las busca comprobando cuatro invariantes, es decir, cuatro condiciones que siempre deben cumplirse.
+`InconsistentDataSeeder` crea 15 incidencias coherentes y cuatro con un problema deliberado. El tercer caso del enunciado, «un log duplicado o incoherente», se simula en sus dos variantes:
+
+| Caso | Ejemplo | Cómo se detecta | Cómo se soluciona |
+| --- | --- | --- | --- |
+| 1. Resuelta sin registro de resolución | #16 | Su estado no coincide con el último registro | Se crea el registro que falta |
+| 2. El estado no coincide con el último registro | #17 | Igual que el anterior | Se crea el registro que falta si ese paso está permitido. En la #17 no lo está, así que va a revisión manual |
+| 3a. Registro duplicado | #18 | Hay dos registros idénticos | Se borra la copia |
+| 3b. Registro incoherente: un salto en el historial | #19 | Un registro no empieza en el estado donde terminó el anterior | **No se puede solucionar.** Solo se avisa: no se sabe qué pasos faltan, quién los hizo ni cuándo |
 
 ```sh
 php artisan incidents:diagnose --dry-run   # solo informa, no escribe nada
@@ -150,10 +159,13 @@ php artisan incidents:diagnose             # aplica las reparaciones seguras
 
 ### Invariantes
 
+El comando comprueba cinco invariantes, es decir, cinco condiciones que siempre deben cumplirse:
+
 1. **I1.** Toda incidencia tiene al menos un registro.
 2. **I2.** El estado actual de la incidencia es igual al `new_value` de su último registro de estado.
 3. **I3.** En una incidencia resuelta, ese último registro es el de su resolución.
 4. **I4.** No hay dos registros idénticos de la misma incidencia.
+5. **I5.** Cada registro de estado empieza en el estado donde terminó el anterior.
 
 ### Consultas
 
@@ -227,6 +239,40 @@ Agrupa los registros por todos sus campos salvo el `id`, y un grupo con más de 
 
 **Dos precauciones, porque el resultado se usa para borrar.** Los `CAST(... AS BINARY)` evitan que «Ana» y «ana» cuenten como la misma persona, ya que la columna no distingue mayúsculas ni tildes. Se usa `JSON_ARRAYAGG` porque `GROUP_CONCAT` corta la lista a los 1024 bytes y podría dejar un `id` a medias.
 
+#### I5: salto en el historial (#19)
+
+```sql
+WITH registros AS (
+    SELECT MIN(id) AS id, incident_id, old_value, new_value, created_at
+    FROM incident_logs
+    WHERE action IN ('created', 'status_changed', 'reopened')
+    GROUP BY incident_id, action, old_value, new_value, user_name, metadata, created_at,
+             CAST(action AS BINARY), CAST(old_value AS BINARY),
+             CAST(new_value AS BINARY), CAST(user_name AS BINARY)
+),
+cadena AS (
+    SELECT id, incident_id, old_value,
+           LAG(new_value) OVER (
+               PARTITION BY incident_id
+               ORDER BY created_at, id
+           ) AS estado_anterior
+    FROM registros
+)
+SELECT incident_id,
+       id        AS registro,
+       old_value AS parte_de,
+       estado_anterior
+FROM cadena
+WHERE NOT (old_value <=> estado_anterior)
+ORDER BY incident_id, registro
+```
+
+`LAG()` coloca junto a cada registro el estado en el que terminó el anterior. Si no coincide con el estado del que parte, falta al menos un paso entre los dos. En la #19, el primer registro termina en `open` y el siguiente parte de `blocked`.
+
+Las consultas de I2 e I3 no ven este caso, porque solo miran el último registro, y en la #19 ese sí coincide con el estado actual.
+
+La primera parte de la consulta agrupa las copias exactas. Sin ella, un duplicado aparecería también aquí, porque parte del mismo estado que su original.
+
 ### Política de corrección
 
 | Incoherencia | Estrategia | Motivo |
@@ -237,6 +283,7 @@ Agrupa los registros por todos sus campos salvo el `id`, y un grupo con más de 
 | I2 o I3: la incidencia no se modificó después de su último registro | Revisión manual | Nada indica que falte un registro |
 | I2 o I3: el estado o el registro contienen un valor que no existe | Revisión manual | El propio valor es la incoherencia |
 | I4: registro duplicado | Eliminar la copia | Es idéntica a la que se conserva, así que no se pierde información |
+| I5: salto en el historial | Revisión manual | No se sabe cuántos pasos faltan, quién los hizo ni cuándo |
 
 **Por qué se puede reconstruir.** El cambio de estado y su registro se escriben en una sola transacción, así que no puede existir un registro sin su cambio. Si la incidencia se modificó después de su último registro, la única lectura coherente es que falta uno. Crearlo es la acción más segura y también la más probablemente correcta. Este razonamiento vale mientras la aplicación solo modifique una incidencia al cambiar su estado, como ahora.
 
@@ -250,7 +297,7 @@ El comando **nunca modifica el estado de una incidencia**. Añadir un registro m
 
 Tampoco reconstruye un paso que la máquina de estados no permite. Es el caso de la #17, que pasó de `open` a `blocked`: ya no sería recuperar un registro perdido, sino inventar una transición.
 
-La reconstrucción solo es defendible cuando el hueco está al final de la cadena: ahí se conocen el estado de partida, el de llegada y la ventana temporal en que ocurrió. Un salto intermedio no ofrece ninguna de las tres cosas —ni cuántos pasos se perdieron, ni en qué orden, ni cuándo—, así que no se reconstruye: se notifica. Un registro de auditoría con datos inventados es peor que uno con un hueco visible.
+La reconstrucción solo es defendible cuando el hueco está al final de la cadena: ahí se conocen el estado de partida, el de llegada y la ventana temporal en que ocurrió. En un salto intermedio, como el de la #19, no se sabe cuántos pasos se perdieron, en qué orden, quién los hizo ni cuándo. Por eso no se reconstruye: el comando lo notifica para revisión manual y no lo corrige nunca. Un registro de auditoría con datos inventados es peor que uno con un hueco visible.
 
 **Reaperturas.** Si una incidencia resuelta se reabre y vuelve a constar como resuelta sin registro, el comando la detecta. Si su último registro es la reapertura (`open`), va a revisión manual, porque `open → resolved` no está permitido. Si después se registró el paso a revisión, se reconstruye la resolución.
 

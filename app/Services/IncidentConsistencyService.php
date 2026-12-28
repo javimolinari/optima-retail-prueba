@@ -10,13 +10,14 @@ use App\Models\IncidentLog;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Checks four invariants between each incident and its audit trail:
+ * Checks five invariants between each incident and its audit trail:
  *
  * - I1: every incident has at least one log.
  * - I2: the status of an incident equals the new_value of its most recent
  *   status-changing log.
  * - I3: a resolved incident has a log recording its resolution.
  * - I4: no two logs of the same incident are identical.
+ * - I5: every status log starts from the status in which the previous one ended.
  *
  * I3 is I2 restricted to resolved incidents, so one query detects both. The
  * detections are raw SQL, and the README shows these same queries: keep both in
@@ -34,6 +35,8 @@ class IncidentConsistencyService
     public const string I3_MISSING_RESOLUTION = 'missing_resolution';
 
     public const string I4_DUPLICATED_LOG = 'duplicated_log';
+
+    public const string I5_BROKEN_CHAIN = 'broken_chain';
 
     public const string DELETE_DUPLICATE = 'delete_duplicate';
 
@@ -114,6 +117,39 @@ class IncidentConsistencyService
         SQL;
 
     /**
+     * Not I5: status logs whose old_value is not the new_value of the previous
+     * one, so at least one step between them is missing.
+     *
+     * Exact copies are collapsed first. They violate I4, and would otherwise be
+     * reported here too: a copy starts where its original did, not where it ended.
+     */
+    private const string I5_BROKEN_CHAIN_SQL = <<<'SQL'
+        WITH registros AS (
+            SELECT MIN(id) AS id, incident_id, old_value, new_value, created_at
+            FROM incident_logs
+            WHERE action IN ('created', 'status_changed', 'reopened')
+            GROUP BY incident_id, action, old_value, new_value, user_name, metadata, created_at,
+                     CAST(action AS BINARY), CAST(old_value AS BINARY),
+                     CAST(new_value AS BINARY), CAST(user_name AS BINARY)
+        ),
+        cadena AS (
+            SELECT id, incident_id, old_value,
+                   LAG(new_value) OVER (
+                       PARTITION BY incident_id
+                       ORDER BY created_at, id
+                   ) AS estado_anterior
+            FROM registros
+        )
+        SELECT incident_id,
+               id        AS registro,
+               old_value AS parte_de,
+               estado_anterior
+        FROM cadena
+        WHERE NOT (old_value <=> estado_anterior)
+        ORDER BY incident_id, registro
+        SQL;
+
+    /**
      * Read-only: never writes anything.
      *
      * @return array<int, Finding>
@@ -123,6 +159,7 @@ class IncidentConsistencyService
         return [
             ...$this->violationsOfI4(),
             ...$this->violationsOfI2AndI3(),
+            ...$this->violationsOfI5(),
             ...$this->violationsOfI1(),
         ];
     }
@@ -234,6 +271,26 @@ class IncidentConsistencyService
         }
 
         return $findings;
+    }
+
+    /**
+     * Always for manual review. The gap has a start and an end, but not which
+     * steps are missing, who made them or when.
+     *
+     * @return array<int, Finding>
+     */
+    private function violationsOfI5(): array
+    {
+        return array_map(fn (object $row): array => [
+            'type' => self::I5_BROKEN_CHAIN,
+            'resolution' => self::MANUAL_REVIEW,
+            'incident_id' => $row->incident_id,
+            'log' => null,
+            'detail' => "El registro #{$row->registro} parte de ".($row->parte_de ?? 'ningún estado')
+                .'; el anterior termina en '.($row->estado_anterior ?? 'ningún estado'),
+            'lag' => null,
+            'reason' => 'faltan registros en mitad del historial y no se sabe cuáles, ni quién hizo esos cambios, ni cuándo.',
+        ], DB::select(self::I5_BROKEN_CHAIN_SQL));
     }
 
     /**

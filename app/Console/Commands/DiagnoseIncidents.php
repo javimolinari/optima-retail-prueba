@@ -104,6 +104,7 @@ class DiagnoseIncidents extends Command
             IncidentConsistencyService::I3_MISSING_RESOLUTION => 'Resuelta sin log de resolución',
             IncidentConsistencyService::I2_STATUS_MISMATCH => 'Estado que no coincide con su último log',
             IncidentConsistencyService::I1_NO_LOGS => 'Sin historial',
+            IncidentConsistencyService::I5_BROKEN_CHAIN => 'Salto en el historial',
         };
     }
 

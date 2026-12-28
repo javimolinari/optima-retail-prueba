@@ -13,10 +13,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Seeds 15 coherent incidents plus exactly three inconsistent ones.
+ * Seeds 15 coherent incidents plus exactly four inconsistent ones.
  *
  * Every trail is written by IncidentStatusService with the clock set in the
- * past, so the coherent incidents are coherent by construction. The three
+ * past, so the coherent incidents are coherent by construction. The four
  * inconsistencies are then introduced by bypassing the service.
  */
 class InconsistentDataSeeder extends Seeder
@@ -42,6 +42,7 @@ class InconsistentDataSeeder extends Seeder
             $this->seedResolvedWithoutResolutionLog();
             $this->seedStatusMismatch();
             $this->seedDuplicatedLog();
+            $this->seedBrokenChain();
         } finally {
             Carbon::setTestNow();
             Auth::forgetUser();
@@ -127,6 +128,22 @@ class InconsistentDataSeeder extends Seeder
         $duplicate = $original->replicate();
         $duplicate->setAttribute('created_at', $original->created_at);
         $duplicate->save();
+    }
+
+    /**
+     * INCONSISTENCY 4: two logs in the middle of the trail are gone, as after a
+     * careless data cleanup. The status still matches the last log, so only the
+     * chain of logs reveals it, and nothing can tell what is missing.
+     */
+    private function seedBrokenChain(): void
+    {
+        $incident = $this->seedIncident(
+            'La báscula de la sección de fruta no marca bien',
+            'Pesa unos 40 gramos de más en todos los productos.',
+            'medium', 'Carmen Ortega', 'Andrés Vega', 17, self::RESOLVED_AFTER_BLOCK,
+        );
+
+        $incident->logs()->whereIn('new_value', [IncidentStatus::InReview, IncidentStatus::Blocked])->delete();
     }
 
     /**

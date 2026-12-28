@@ -1,7 +1,7 @@
 # 03 · Verification and later changes
 
 > **What this file is.** Everything requested after the initial build, in order.
-> Part 1 is the second brief, in its original words. Parts 2 to 8 were given as separate messages;
+> Part 1 is the second brief, in its original words. Parts 2 to 9 were given as separate messages;
 > the AI summarised them here afterwards, with the commits that implement each one.
 > It continues [02-SPEC-INITIAL-BUILD.md](02-SPEC-INITIAL-BUILD.md). When two parts
 > disagree, the later one applies.
@@ -198,3 +198,14 @@ Commits `07b7f31` to `6c94eb0`.
 - Titles are no longer links. Each row has a "Ver" button; on small screens the header of
   the card is the button.
 - Remove the note saying that times are in UTC. They are still stored and shown in UTC.
+
+## Part 9. Review against the original test
+
+The full text of the technical test was compared with the project, point by point.
+
+- The README said that a gap in the middle of a trail was reported, but nothing detected
+  it. A fifth invariant (I5) now does: each status log starts where the previous one ended.
+- A gap is always left for manual review and never repaired, because nothing tells which
+  steps are missing, who made them or when.
+- The seeder adds one example, incident #19, and the README explains for each case how it
+  is detected and how it is solved, or why it cannot be.
