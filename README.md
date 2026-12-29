@@ -7,7 +7,7 @@ Aplicación Laravel para registrar incidencias, moverlas por un ciclo de estados
 - PHP 8.4.1 o superior con la extensión `pdo_mysql`
 - Composer 2.x
 - Git
-- MySQL 8.x
+- MySQL 8.x, ya instalado o en un contenedor de Docker (el paso 3 explica las dos opciones)
 - Node: no se necesita, porque no hay ningún paso de compilación
 
 Bootstrap se carga desde un CDN, así que el navegador necesita conexión a internet.
@@ -29,7 +29,33 @@ Bootstrap se carga desde un CDN, así que el navegador necesita conexión a inte
    php artisan key:generate
    ```
 
-3. Con MySQL en marcha, ajusta `DB_HOST`, `DB_PORT`, `DB_USERNAME` y `DB_PASSWORD` en `.env`. El usuario debe tener permiso para crear bases de datos.
+3. Prepara MySQL y escribe sus datos de acceso en `.env`. El proyecto no incluye ningún servidor MySQL ni contraseña, así que elige una opción:
+
+   **Opción A: ya tienes MySQL en marcha.** Abre `.env` y pon tu usuario y tu contraseña. El usuario debe tener permiso para crear bases de datos:
+
+   ```dotenv
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_USERNAME=root
+   DB_PASSWORD=tu_contraseña
+   ```
+
+   **Opción B: no tienes MySQL, pero sí Docker.** Crea un contenedor. La contraseña la eliges tú en este comando; `incidencias-local` es solo un ejemplo:
+
+   ```sh
+   docker run -d --name mysql-incidencias -e MYSQL_ROOT_PASSWORD=incidencias-local -p 127.0.0.1:3306:3306 mysql:8.4
+   ```
+
+   Después, escribe esa misma contraseña en `.env`:
+
+   ```dotenv
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_USERNAME=root
+   DB_PASSWORD=incidencias-local
+   ```
+
+   La primera vez, MySQL tarda unos segundos en estar listo. Si reinicias el ordenador, vuelve a arrancarlo con `docker start mysql-incidencias`.
 
 4. Crea la base de datos, las tablas y los datos de ejemplo:
 
@@ -44,6 +70,14 @@ Bootstrap se carga desde un CDN, así que el navegador necesita conexión a inte
    ```sh
    php artisan serve
    ```
+
+### Si falla la conexión con MySQL
+
+| Mensaje | Qué hacer |
+| --- | --- |
+| `Access denied for user` | Revisa `DB_USERNAME` y `DB_PASSWORD` en `.env` |
+| `Connection refused` o `server has gone away` | MySQL está parado o todavía arrancando. Arráncalo o espera unos segundos y repite el paso 4 |
+| `port is already allocated` o `ports are not available` al crear el contenedor | Ya hay algo en el puerto 3306. Si es un MySQL, usa la opción A. Si no, borra el contenedor con `docker rm mysql-incidencias` y repite el comando con `-p 127.0.0.1:3307:3306` y `DB_PORT=3307` |
 
 ### Si el usuario de MySQL no puede crear bases de datos
 
