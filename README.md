@@ -65,7 +65,7 @@ Bootstrap se carga desde un CDN, así que el navegador necesita conexión a inte
 
    Si la base de datos `incidencias` no existe, Laravel la crea. Si ya existe, este comando **borra todas sus tablas** antes de volver a crearlas.
 
-5. Arranca la aplicación, abre <http://localhost:8000> e inicia sesión con uno de los usuarios de prueba:
+5. Arranca la aplicación con el script indicado debajo, luego abre <http://localhost:8000> e inicia sesión con uno de los usuarios de prueba:
 
    ```sh
    php artisan serve
@@ -94,8 +94,6 @@ Usan MySQL y la base de datos `incidencias_testing` (definida en `phpunit.xml`),
 ## Cómo probarlo
 
 Los pasos suponen datos recién cargados con `php artisan migrate:fresh --seed` y el servidor en marcha. Conviene seguirlos en orden.
-
-Primero abre <http://localhost:8000/incidents>. Como no has iniciado sesión, se abre el formulario de acceso. Entra como `lucia.ferrer@example.com` y volverás al listado.
 
 ### Ejercicio 1: interfaz
 
