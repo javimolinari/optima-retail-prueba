@@ -31,31 +31,31 @@ Bootstrap se carga desde un CDN, así que el navegador necesita conexión a inte
 
 3. Prepara MySQL y escribe sus datos de acceso en `.env`. El proyecto no incluye ningún servidor MySQL ni contraseña, así que elige una opción:
 
-   **Opción A: ya tienes MySQL en marcha.** Abre `.env` y pon tu usuario y tu contraseña. El usuario debe tener permiso para crear bases de datos:
+   **Opción A: ya tienes MySQL en marcha.** Abre `.env` y sustituye `<tu_usuario>` y `<tu_contraseña>` por los tuyos, sin los signos `< >`. El usuario debe tener permiso para crear bases de datos; si no lo tiene, crea antes `incidencias` e `incidencias_testing` (esta solo la usan los tests):
 
    ```dotenv
    DB_HOST=127.0.0.1
    DB_PORT=3306
-   DB_USERNAME=root
-   DB_PASSWORD=tu_contraseña
+   DB_USERNAME=<tu_usuario>
+   DB_PASSWORD=<tu_contraseña>
    ```
 
    **Opción B: no tienes MySQL, pero sí Docker.** Crea un contenedor. La contraseña la eliges tú en este comando; `incidencias-local` es solo un ejemplo:
 
    ```sh
-   docker run -d --name mysql-incidencias -e MYSQL_ROOT_PASSWORD=incidencias-local -p 127.0.0.1:3306:3306 mysql:8.4
+   docker run -d --name mysql-incidencias -e MYSQL_ROOT_PASSWORD=incidencias-local -p 127.0.0.1:3307:3306 mysql:8.4
    ```
 
-   Después, escribe esa misma contraseña en `.env`:
+   Después, escribe esos datos en `.env`. El usuario es `root`, el que crea MySQL en el contenedor, y la contraseña es la que acabas de elegir:
 
    ```dotenv
    DB_HOST=127.0.0.1
-   DB_PORT=3306
+   DB_PORT=3307
    DB_USERNAME=root
    DB_PASSWORD=incidencias-local
    ```
 
-   La primera vez, MySQL tarda unos segundos en estar listo. Si reinicias el ordenador, vuelve a arrancarlo con `docker start mysql-incidencias`.
+   Se usa el puerto 3307 para no chocar con otro MySQL que ya ocupe el 3306. La primera vez, MySQL tarda unos segundos en estar listo: si el paso 4 falla, espera y repítelo. Si reinicias el ordenador, vuelve a arrancarlo con `docker start mysql-incidencias`.
 
 4. Crea la base de datos, las tablas y los datos de ejemplo:
 
@@ -70,23 +70,6 @@ Bootstrap se carga desde un CDN, así que el navegador necesita conexión a inte
    ```sh
    php artisan serve
    ```
-
-### Si falla la conexión con MySQL
-
-| Mensaje | Qué hacer |
-| --- | --- |
-| `Access denied for user` | Revisa `DB_USERNAME` y `DB_PASSWORD` en `.env` |
-| `Connection refused` o `server has gone away` | MySQL está parado o todavía arrancando. Arráncalo o espera unos segundos y repite el paso 4 |
-| `port is already allocated` o `ports are not available` al crear el contenedor | Ya hay algo en el puerto 3306. Si es un MySQL, usa la opción A. Si no, borra el contenedor con `docker rm mysql-incidencias` y repite el comando con `-p 127.0.0.1:3307:3306` y `DB_PORT=3307` |
-
-### Si el usuario de MySQL no puede crear bases de datos
-
-Créalas antes del paso 4 con una cuenta que sí tenga permiso. La segunda solo la usan los tests:
-
-```sql
-CREATE DATABASE incidencias CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE incidencias_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
 
 ## Usuarios de prueba
 
