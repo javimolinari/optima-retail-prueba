@@ -14,7 +14,6 @@
 ## Herramientas
 
 - Claude Code (extensión de VS Code), con el modelo Claude Opus 5.6.
-- [PENDIENTE: indica aquí cualquier otra herramienta que hayas usado.]
 
 ## Resumen de los prompts principales
 
@@ -40,9 +39,7 @@
 
 ## Partes generadas con IA
 
-La IA generó el código de la aplicación, las migraciones, las vistas, el JavaScript, los datos de ejemplo, el comando, los tests y la primera versión de la documentación. La especificación y las decisiones de aprobación son del autor.
-
-[PENDIENTE: confirma o corrige esta descripción, incluido cómo se redactó la especificación.]
+La IA generó el código de la aplicación, las migraciones, las vistas, los datos de ejemplo, el comando, los tests y la primera versión de la documentación, siguiendo las especificaciones incluidas en la carpeta `ai-process`. La especificación y las decisiones de aprobación son del autor.
 
 ## Errores encontrados en el resultado de la IA
 
@@ -50,14 +47,18 @@ La IA generó el código de la aplicación, las migraciones, las vistas, el Java
 - **Etiqueta «Baja» casi invisible.** Era gris claro sobre blanco. Se vio en una captura de pantalla y se añadió un borde.
 - **Error 500 al enviar listas en campos de texto.** Se detectó en la verificación final. La primera corrección no funcionó y hubo que hacer una segunda. Los detalles están en [05-VERIFICATION.md](05-VERIFICATION.md).
 - **Tarjetas que no aparecían a 768 px.** La IA usó un límite de 767,98 px y dio la vista por comprobada sin mirar qué diseño salía justo a 768 px. Lo detectó el autor.
-- **Ejercicio 2 mal interpretado.** La especificación no lo definía y la IA supuso que trataba de los cambios de estado. El autor aclaró que es la base de datos y el modelo de datos, y se corrigió el README.
-- **El README prometía algo que no ocurría.** Decía que el diagnóstico avisaba de los saltos en mitad del historial, pero no los detectaba. Se vio al contrastar el proyecto con el enunciado y se añadió la detección.
-- [PENDIENTE: añade los errores que encuentres en tu propia revisión.]
+- **El diseño no tenía la estructura deseada.** La especificación inicial no lo definía y la IA generó diseños con los pesos visuales mal distribuidos, pocos contenedores visiblemente separados y componentes que no se adaptaban a la versión móvil. Gran parte del diseño se modificó en iteraciones posteriores, junto con pruebas manuales.
 
 ## Cambios y correcciones manuales
 
-[PENDIENTE: enumera lo que hayas cambiado a mano, con el archivo y el motivo.]
+Las correcciones manuales que hice en distintas iteraciones con el modelo de IA fueron, sobre todo, en el diseño y la interacción de la aplicación. Después de planear, diseñar y ejecutar los cuatro primeros SPEC de la carpeta `ai-process`, probé manualmente el diseño y la experiencia de usuario. Esas iteraciones se hicieron directamente en el chat con el modelo, sin SPEC. Para proyectos más grandes, una vez conseguido el diseño deseado, generaría SPEC de diseño a partir de los detalles obtenidos, para replicarlos en otros módulos de la misma aplicación.
 
 ## Notas de revisión del autor
 
-[PENDIENTE: qué partes has revisado línea por línea, qué has comprobado tú y qué harías de otra forma.]
+Lo que revisé línea por línea fue la construcción de la base de datos: el nombre de cada tabla, las columnas, los índices y las claves foráneas, para confirmar que se ajustaba a lo solicitado.
+
+## Oportunidades de mejora para futuras implementaciones
+
+- **Especificar el diseño desde el comienzo.** Un SPEC de diseño, con la estructura y el comportamiento en móvil definidos de forma explícita, habría mejorado los primeros resultados y reducido las correcciones posteriores.
+- **Definir antes las reglas del diagnóstico.** Concretar con ejemplos qué es una inconsistencia y con qué log se compara el estado habría evitado corregir la lógica después de reescribirla en SQL.
+- **Indicar la base de datos de los tests.** La especificación fijaba MySQL para la aplicación, pero no para los tests, que Laravel configura por defecto con SQLite.
